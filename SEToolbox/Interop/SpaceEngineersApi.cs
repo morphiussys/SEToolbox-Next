@@ -216,6 +216,26 @@
             return result;
         }
 
+        /// <summary>
+        /// Creates a deep copy of MyObjectBuilder_CubeGrid using XML serialization/deserialization.
+        /// This bypasses potential issues with Protobuf cloning in game's native Clone() method.
+        /// </summary>
+        /// <param name="source">The source MyObjectBuilder_CubeGrid to clone.</param>
+        /// <returns>A new, deep-copied instance of MyObjectBuilder_CubeGrid.</returns>
+        public static MyObjectBuilder_CubeGrid DeepCloneObjectBuilderCubeGrid(MyObjectBuilder_CubeGrid source)
+        {
+            if (source == null)
+                return null;
+
+            // Serialize to XML
+            string xml = Serialize<MyObjectBuilder_CubeGrid>(source);
+
+            // Deserialize from XML to create a new instance (deep copy)
+            MyObjectBuilder_CubeGrid clone = Deserialize<MyObjectBuilder_CubeGrid>(xml);
+
+            return clone;
+        }
+
         #endregion
 
         #region GenerateEntityId
