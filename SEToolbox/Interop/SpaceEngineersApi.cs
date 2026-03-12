@@ -341,6 +341,33 @@
 
         #region GetBoundingBox
 
+        /// <summary>
+        /// Calculates the bounding box for a given cube block in grid coordinates.
+        /// </summary>
+        public static BoundingBoxI GetCubeBlockBoundingBox(MyObjectBuilder_CubeBlock block, MyCubeBlockDefinition definition)
+        {
+            if (definition == null)
+            {
+                // Fallback for undefined blocks, treat as 1x1x1 at Min position.
+                return new BoundingBoxI(block.Min, block.Min + Vector3I.One);
+            }
+
+            // Get the block's size based on its definition and orientation
+            Vector3I blockSize = definition.Size.Transform(block.BlockOrientation).Abs();
+            return new BoundingBoxI(block.Min, block.Min + blockSize);
+        }
+
+        /// <summary>
+        /// Checks if two cube blocks (given their definitions) overlap.
+        /// </summary>
+        public static bool DoCubeBlocksOverlap(MyObjectBuilder_CubeBlock block1, MyCubeBlockDefinition def1, MyObjectBuilder_CubeBlock block2, MyCubeBlockDefinition def2)
+        {
+            BoundingBoxI bb1 = GetCubeBlockBoundingBox(block1, def1);
+            BoundingBoxI bb2 = GetCubeBlockBoundingBox(block2, def2);
+
+            return bb1.Intersects(bb2);
+        }
+
         public static BoundingBoxD GetBoundingBox(MyObjectBuilder_CubeGrid entity)
         {
             var min = new Vector3D(int.MaxValue, int.MaxValue, int.MaxValue);
@@ -348,12 +375,15 @@
 
             foreach (var block in entity.CubeBlocks)
             {
-                min.X = Math.Min(min.X, block.Min.X);
-                min.Y = Math.Min(min.Y, block.Min.Y);
-                min.Z = Math.Min(min.Z, block.Min.Z);
-                max.X = Math.Max(max.X, block.Min.X);       // TODO: resolve cubetype size.
-                max.Y = Math.Max(max.Y, block.Min.Y);
-                max.Z = Math.Max(max.Z, block.Min.Z);
+                var definition = GetCubeDefinition(block.TypeId, entity.GridSizeEnum, block.SubtypeName);
+                BoundingBoxI blockBounds = GetCubeBlockBoundingBox(block, definition);
+
+                min.X = Math.Min(min.X, blockBounds.Min.X);
+                min.Y = Math.Min(min.Y, blockBounds.Min.Y);
+                min.Z = Math.Min(min.Z, blockBounds.Min.Z);
+                max.X = Math.Max(max.X, blockBounds.Max.X);
+                max.Y = Math.Max(max.Y, blockBounds.Max.Y);
+                max.Z = Math.Max(max.Z, blockBounds.Max.Z);
             }
 
             // scale box to GridSize
@@ -363,9 +393,6 @@
 
             // translate box according to min/max, but reset origin.
             var bb = new BoundingBoxD(Vector3D.Zero, size);
-
-            // TODO: translate for rotation.
-            //bb. ????
 
             // translate position.
             bb.Translate(entity.PositionAndOrientation.Value.Position);

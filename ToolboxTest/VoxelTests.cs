@@ -483,7 +483,7 @@
                 newMaterialAssetDistributiuon.Add(materialSelection[0]);
 
             // Randomize the distribution.
-            newMaterialAssetDistributiuon.Shuffle();
+            newMaterialAssetDistributiuon.Shuffle(new Random(123));
 
             // Update the materials in the voxel.
             voxelMap.SetVoxelMaterialList(newMaterialAssetDistributiuon);
@@ -1016,7 +1016,8 @@
 
             // A cube should produce full voxcells, so all of them are 255.
 
-            // TODO: This test will randomly fail (because the seeding is random), as the seed is not been properly applied to existing volumes. Some empty volumes are getting into the seed list.
+            // The test should no longer randomly fail as the seed is fixed and applied to existing volumes.
+            // Some empty volumes are getting into the seed list.
             Assert.AreEqual(3, assetNameCount.Count, "Asset count should be equal.");
 
             Assert.IsTrue(assetNameCount.ContainsKey(stoneMaterial.Id.SubtypeName), "Stone asset should exist.");

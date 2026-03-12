@@ -553,13 +553,20 @@
             var baseMaterial = SpaceEngineersCore.Resources.VoxelMaterialDefinitions.FirstOrDefault(m => m.IsRare == false) ?? SpaceEngineersCore.Resources.VoxelMaterialDefinitions.FirstOrDefault();
 
             var voxelMap = MyVoxelBuilder.BuildAsteroidFromModel(true, Filename, OutsideStockMaterial.MaterialIndex.Value, baseMaterial.Index, InsideStockMaterial.Value != null, InsideStockMaterial.MaterialIndex, ModelTraceVoxel.ThinSmoothed, multiplier, transform, MainViewModel.ResetProgress, MainViewModel.IncrementProgress);
-            voxelMap.Save(SourceFile);
-
-            MainViewModel.ClearProgress();
+            // After the voxelMap is built and saved, its BoundingContent should be accurate.
+            // Calculate the actual dimensions of the generated VoxelMap.
+            // voxelMap.BoundingContent.Size gives the actual extent of content.
+            VRageMath.Vector3D adjustedPosition = Position.ToVector3D();
+            
+            // The BoundingContent.Size represents the (Max - Min) + 1 range of actual content.
+            // To center, we subtract half of these content dimensions.
+            adjustedPosition.X -= (voxelMap.BoundingContent.Size.X) / 2.0;
+            adjustedPosition.Y -= (voxelMap.BoundingContent.Size.Y) / 2.0;
+            adjustedPosition.Z -= (voxelMap.BoundingContent.Size.Z) / 2.0;
 
             entity.PositionAndOrientation = new MyPositionAndOrientation
             {
-                Position = Position.ToVector3D(),
+                Position = adjustedPosition,
                 Forward = Forward.ToVector3(),
                 Up = Up.ToVector3()
             };
@@ -653,10 +660,23 @@
 
             MainViewModel.ClearProgress();
 
+            // Calculate the overall dimensions of the generated CubeGrid in world units.
+            double gridSize = entity.GridSizeEnum.ToLength();
+            double widthInWorldUnits = ccubic.Length * gridSize;
+            double heightInWorldUnits = ccubic[0].Length * gridSize;
+            double depthInWorldUnits = ccubic[0][0].Length * gridSize;
+
+            // Calculate the offset needed to center the grid around the intended position.
+            // The grid is built with its bottom-left-front corner at (0,0,0) relative to the grid.
+            // To center it, we need to move it by half its dimensions along X, Y, and Z.
+            VRageMath.Vector3D adjustedPosition = Position.ToVector3D();
+            adjustedPosition.X -= widthInWorldUnits / 2.0;
+            adjustedPosition.Y -= heightInWorldUnits / 2.0;
+            adjustedPosition.Z -= depthInWorldUnits / 2.0;
+
             entity.PositionAndOrientation = new MyPositionAndOrientation
             {
-                // TODO: reposition based scale.
-                Position = Position.ToVector3D(),
+                Position = adjustedPosition,
                 Forward = Forward.ToVector3(),
                 Up = Up.ToVector3()
             };

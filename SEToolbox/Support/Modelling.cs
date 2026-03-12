@@ -4,7 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
     using System.Windows.Media;
-    using System.Windows.Media.Media3D;
+    using System.Threading.Tasks;
 
     using Sandbox.Common.ObjectBuilders;
     using SEToolbox.Interop;
@@ -462,7 +462,8 @@
             }
 
             // switch values around to work with current enum logic.
-            for (var x = 0; x < xCount; x++)
+            // This part can be safely parallelized as each cell's update is independent.
+            System.Threading.Tasks.Parallel.For(0, xCount, x =>
             {
                 var cx = cubic[x];
                 for (var y = 0; y < yCount; y++)
@@ -476,7 +477,7 @@
                             cy[z] = CubeType.None;
                     }
                 }
-            }
+            });
         }
 
         #endregion

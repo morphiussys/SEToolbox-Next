@@ -354,6 +354,18 @@
             IsBusy = false;
         }
 
+        public void ClearLoadedData()
+        {
+            Structures.Clear();
+            ConnectedTopBlockCache.Clear();
+            SpaceEngineersCore.ManageDeleteVoxelList.Clear();
+            ThePlayerCharacter = null;
+            _customColors = null;
+            ActiveWorld = null; // Clear the active world as well
+            IsModified = false; // No modifications after clearing
+        }
+
+
         public void ParseSandBox()
         {
             // make sure the LoadSector is called on the right thread for binding of data.
@@ -615,23 +627,135 @@
             return badfiles;
         }
 
-        // TODO: Bounding box collision detection.
+        // Helper to get a world-aligned AABB for an entity.
+        private BoundingBoxD GetWorldAABB(MyObjectBuilder_EntityBase entity)
+        {
+            if (entity.PositionAndOrientation.HasValue)
+            {
+                Vector3D position = entity.PositionAndOrientation.Value.Position;
+                Vector3D halfExtents = new Vector3D(1.0); // Default small size, will be overwritten for known types
+
+                if (entity is MyObjectBuilder_CubeGrid cubeGrid)
+                {
+                    // This is an approximation. For a more accurate AABB that considers rotation,
+                    // a temporary StructureCubeGridModel should be created and its UpdateGeneralFromEntityBase() called.
+                    // However, for basic collision detection, we can use a simpler AABB based on its approximate size.
+                    // For now, let's create a temporary structure model to get its AABB.
+                    StructureCubeGridModel tempStructure = (StructureCubeGridModel)StructureBaseModel.Create(entity, ActiveWorld.Savepath);
+                    tempStructure.UpdateGeneralFromEntityBase(); // This calculates WorldAABB for the CubeGrid
+                    return tempStructure.WorldAABB;
+                }
+                else if (entity is MyObjectBuilder_VoxelMap voxelMap)
+                {
+                    Vector3D worldPos = voxelMap.Position;
+                    Vector3I contentSize = voxelMap.BoundingContent.Size;
+                    
+                    Vector3D bbMin = worldPos;
+                    Vector3D bbMax = worldPos + contentSize.ToVector3D();
+
+                    return new BoundingBoxD(bbMin, bbMax);
+                }
+                else if (entity is MyObjectBuilder_FloatingObject floatingObject)
+                {
+                    // Approximate size for floating objects
+                    halfExtents = new Vector3D(0.5); // Example
+                }
+                else if (entity is MyObjectBuilder_Meteor meteor)
+                {
+                    // Approximate size for meteors
+                    halfExtents = new Vector3D(1.0); // Example
+                }
+                else if (entity is MyObjectBuilder_Character character)
+                {
+                    // Approximate size for characters
+                    halfExtents = new Vector3D(0.3, 0.9, 0.3); // Example
+                }
+                // For other entity types, halfExtents remains 1.0
+
+                return new BoundingBoxD(position - halfExtents, position + halfExtents);
+            }
+
+            return BoundingBoxD.CreateInvalid(); // Fallback for entities without position or orientation
+        }
+
         public void CollisionCorrectEntity(MyObjectBuilder_EntityBase entity)
         {
-            //var cubeGrid = entity as MyObjectBuilder_CubeGrid;
-            //if (cubeGrid != null)
-            //{
-            //    BoundingBoxD bb = SpaceEngineersAPI.GetBoundingBox(cubeGrid);
-            //    foreach (var sectorObject in SectorData.SectorObjects)
-            //    {
-            //        if (sectorObject is MyObjectBuilder_CubeGrid)
-            //        {
-            //            var checkbb = SpaceEngineersAPI.GetBoundingBox((MyObjectBuilder_CubeGrid)sectorObject);
-            //        }
-            //    }
+            const double collisionOffset = 10.0; // Distance to move in case of collision
+            const int maxAttempts = 50; // Maximum attempts to find a non-colliding position
 
-            //    //bb.Intersect
-            //}
+            if (!entity.PositionAndOrientation.HasValue)
+            {
+                return; // Cannot correct position if no position is defined.
+            }
+
+            VRageMath.Vector3D currentPosition = entity.PositionAndOrientation.Value.Position;
+            VRageMath.Vector3D originalPosition = currentPosition;
+            int attempts = 0;
+
+            while (attempts < maxAttempts)
+            {
+                bool intersects = false;
+                BoundingBoxD newEntityBounds = GetWorldAABB(entity);
+
+                // If newEntityBounds is invalid, it means we couldn't determine its size,
+                // so we can't perform collision detection.
+                if (newEntityBounds.Equals(BoundingBoxD.CreateInvalid()))
+                {
+                    Log.Warning($"CollisionCorrectEntity: Could not determine bounding box for entity {entity.EntityId}. Skipping collision correction.");
+                    return;
+                }
+
+                foreach (var existingStructure in Structures) // Structures already in the world
+                {
+                    // Exclude comparing with itself if the entity somehow already exists in Structures.
+                    // This scenario should ideally not happen if this method is called before AddEntity.
+                    if (existingStructure.EntityBase == entity)
+                        continue;
+
+                    BoundingBoxD existingEntityBounds = existingStructure.WorldAABB;
+
+                    // If existingEntityBounds is invalid, skip collision with this one.
+                    if (existingEntityBounds.Equals(BoundingBoxD.CreateInvalid()))
+                        continue;
+
+                    if (newEntityBounds.Intersects(existingEntityBounds))
+                    {
+                        intersects = true;
+                        break;
+                    }
+                }
+
+                if (!intersects)
+                {
+                    // No intersection, found a safe spot.
+                    if (attempts > 0)
+                    {
+                        // Update the entity's position with the corrected value.
+                        var posAndOrient = entity.PositionAndOrientation.Value;
+                        posAndOrient.Position = currentPosition;
+                        entity.PositionAndOrientation = posAndOrient;
+                    }
+                    return;
+                }
+
+                // Collision detected, move entity and try again.
+                currentPosition.X += collisionOffset;
+                var posAndOrientToUpdate = entity.PositionAndOrientation.Value;
+                posAndOrientToUpdate.Position = currentPosition;
+                entity.PositionAndOrientation = posAndOrientToUpdate; // Temporarily update entity to get new AABB from GetWorldAABB
+                
+                attempts++;
+            }
+
+            // If max attempts reached, reset to original position or log a warning.
+            // For now, reset to original.
+            if (attempts >= maxAttempts)
+            {
+                var posAndOrient = entity.PositionAndOrientation.Value;
+                posAndOrient.Position = originalPosition;
+                entity.PositionAndOrientation = posAndOrient;
+                Log.Warning($"CollisionCorrectEntity: Max attempts ({maxAttempts}) reached for entity {entity.EntityId}. Could not find a non-colliding position. Entity reset to original position.");
+            }
         }
 
         public IStructureBase AddEntity(MyObjectBuilder_EntityBase entity)

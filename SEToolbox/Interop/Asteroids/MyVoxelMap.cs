@@ -486,7 +486,7 @@
             var fullCells = new List<Vector3I>();
             Vector3I block;
             //var cacheSize = new Vector3I(64 >> 3); 
-            var cacheSize = new Vector3I(1);
+            var cacheSize = Vector3I.Min(new Vector3I(64), m_storage.Size * 2);
 
             // Using 8 to replicate the size of DataCell.
             // TODO: determine if there is an issue because the cache is undersized. The cache in OverwriteAllMaterials had to be doubled in size to avoid issue when < 64 but it is at LOD0.
@@ -515,7 +515,7 @@
                     }
 
 
-            cacheSize = new Vector3I(8);
+            cacheSize = Vector3I.Min(new Vector3I(64), m_storage.Size * 2);
 
             // Choose random cell and switch material there
             fullCells.Shuffle();

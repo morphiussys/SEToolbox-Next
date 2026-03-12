@@ -246,24 +246,20 @@
             get { return Pilots > 0; }
         }
 
-        public bool IsDamaged
-        {
-            get
-            {
-                // TODO: check the CubeBlocks/ cube.IntegrityPercent
-                return true; //CubeGrid.Skeleton.Count > 0;
-            }
-        }
-
-        public int DamageCount
-        {
-            get
-            {
-                // TODO: create a seperate property for the CubeBlocks/ cube.IntegrityPercent
-                return CubeGrid.Skeleton?.Count ?? 0;
-            }
-        }
-
+                    public bool IsDamaged
+                    {
+                        get
+                        {
+                            return CubeGrid.CubeBlocks.Any(c => c.IntegrityPercent < 1.0f);
+                        }
+                    }
+                    public int DamageCount
+                    {
+                        get
+                        {
+                            return CubeGrid.CubeBlocks.Count(c => c.IntegrityPercent < 1.0f);
+                        }
+                    }
         public override double LinearVelocity
         {
             get { return CubeGrid.LinearVelocity.ToVector3().LinearVector(); }
@@ -687,7 +683,7 @@
                                     }
                                     else
                                     {
-                                        var componentTexture = SpaceEngineersCore.GetDataPathOrDefault(component.Definition.Icons.First(), Path.Combine(contentPath, component.Definition.Icons.First()));
+                                        var componentTexture = Path.Combine(contentPath, component.Definition.Icons.First());
                                         var m = new CubeAssetModel() { Name = component.Definition.DisplayNameText, Mass = componentMass, Volume = componentVolume, Count = component.Count, Time = componentTime, TextureFile = componentTexture };
                                         componentAssets.Add(m);
                                         componentAssetDict.Add(componentName, m);
@@ -695,7 +691,7 @@
                                 }
 
                                 blockTime = TimeSpan.FromSeconds(cubeBlockDefinition.IntegrityPointsPerSec != 0 ? cubeBlockDefinition.MaxIntegrity / cubeBlockDefinition.IntegrityPointsPerSec : 0);
-                                blockTexture = (cubeBlockDefinition.Icons == null || cubeBlockDefinition.Icons.First() == null) ? null : SpaceEngineersCore.GetDataPathOrDefault(cubeBlockDefinition.Icons.First(), Path.Combine(contentPath, cubeBlockDefinition.Icons.First()));
+                                blockTexture = (cubeBlockDefinition.Icons == null || cubeBlockDefinition.Icons.First() == null) ? null : Path.Combine(contentPath, cubeBlockDefinition.Icons.First());
                                 pcu = cubeBlockDefinition.PCU;
                                 pcuUsed += cubeBlockDefinition.PCU;
                             }
@@ -725,7 +721,7 @@
                             if (mydb.Id.TypeId.IsNull)
                                 continue;
                             var cd = (MyPhysicalItemDefinition)mydb;
-                            var componentTexture = SpaceEngineersCore.GetDataPathOrDefault(cd.Icons.First(), Path.Combine(contentPath, cd.Icons.First()));
+                            var componentTexture = Path.Combine(contentPath, cd.Icons.First());
                             var volume = (double)kvp.Value.Amount * cd.Volume * SpaceEngineersConsts.VolumeMultiplyer;
                             var ingotAsset = new OreAssetModel { Name = cd.DisplayNameText, Amount = kvp.Value.Amount, Mass = (double)kvp.Value.Amount * cd.Mass, Volume = volume, Time = ingotTime, TextureFile = componentTexture };
                             ingotAssets.Add(ingotAsset);
@@ -737,7 +733,7 @@
                             var cd = MyDefinitionManager.Static.GetDefinition(kvp.Value.Id) as MyPhysicalItemDefinition;
                             if (cd != null)
                             {
-                                var componentTexture = SpaceEngineersCore.GetDataPathOrDefault(cd.Icons.First(), Path.Combine(contentPath, cd.Icons.First()));
+                                var componentTexture = Path.Combine(contentPath, cd.Icons.First());
                                 var volume = (double)kvp.Value.Amount * cd.Volume * SpaceEngineersConsts.VolumeMultiplyer;
                                 var oreAsset = new OreAssetModel() { Name = cd.DisplayNameText, Amount = kvp.Value.Amount, Mass = (double)kvp.Value.Amount * cd.Mass, Volume = volume, TextureFile = componentTexture };
                                 oreAssets.Add(oreAsset);
@@ -769,7 +765,7 @@
                             {
                                 cubeList.Add(new CubeItemModel(block, cubeDefinition)
                                 {
-                                    TextureFile = (cubeDefinition == null || cubeDefinition.Icons == null || cubeDefinition.Icons.First() == null) ? null : SpaceEngineersCore.GetDataPathOrDefault(cubeDefinition.Icons.First(), Path.Combine(contentPath, cubeDefinition.Icons.First()))
+                                    TextureFile = (cubeDefinition == null || cubeDefinition.Icons == null || cubeDefinition.Icons.First() == null) ? null : Path.Combine(contentPath, cubeDefinition.Icons.First())
                                 });
                             });
                         }
@@ -1216,8 +1212,16 @@
                 }
 
                 // Don't place a block if one already exists there in the mirror.
-                if (integrate && viewModel.CubeGrid.CubeBlocks.Any(b => b.Min.X == newBlock.Min.X && b.Min.Y == newBlock.Min.Y && b.Min.Z == newBlock.Min.Z /*|| b.Max == newBlock.Min*/))  // TODO: check cubeblock size.
+                // Replaced with proper bounding box intersection.
+                MyCubeBlockDefinition newBlockDefinition = SpaceEngineersApi.GetCubeDefinition(newBlock.TypeId, viewModel.GridSize, newBlock.SubtypeName);
+
+                if (integrate && viewModel.CubeGrid.CubeBlocks.Any(existingBlock => {
+                    MyCubeBlockDefinition existingBlockDefinition = SpaceEngineersApi.GetCubeDefinition(existingBlock.TypeId, viewModel.GridSize, existingBlock.SubtypeName);
+                    return SpaceEngineersApi.DoCubeBlocksOverlap(existingBlock, existingBlockDefinition, newBlock, newBlockDefinition);
+                }))
+                {
                     continue;
+                }
 
                 blocks.Add(newBlock);
             }
