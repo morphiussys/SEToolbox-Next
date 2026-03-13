@@ -664,7 +664,7 @@ namespace SEToolbox.ImageLibrary
                         //outPixel.b = (byte)((float)outPixel.b * outPixel.a / 255f);
                     }
 
-                    // TODO: SRGB check probably should be somewhere else.
+
                     if (dxgiFormat == ImageTextureUtil.DXGI_FORMAT.DXGI_FORMAT_BC7_UNORM_SRGB)
                     {
                         float r = outPixel.r * (1f / 255f);
