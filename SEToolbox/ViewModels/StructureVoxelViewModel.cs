@@ -241,7 +241,45 @@
 
             long cellCount = asteroid.VoxCells;
 
-            // TODO: regenerate the materials inside of the asteroid randomly.
+            var materials = SpaceEngineersCore.Resources.VoxelMaterialDefinitions;
+            if (materials.Count > 0)
+            {
+                var random = new Random();
+                // Select a few random materials to distribute.
+                // For simplicity, let's take up to 3 random materials.
+                var materialsToDistribute = materials
+                    .OrderBy(m => random.Next())
+                    .Take(Math.Min(3, materials.Count))
+                    .Select(m => SpaceEngineersCore.Resources.GetMaterialIndex(m.Id.SubtypeName))
+                    .ToList();
+
+                if (materialsToDistribute.Count == 0)
+                {
+                    // Fallback if no materials found (shouldn't happen if materials.Count > 0)
+                    materialsToDistribute.Add(SpaceEngineersCore.Resources.GetMaterialIndex("Stone_01")); // Default to Stone
+                }
+                
+                // If only one material, just fill with that.
+                if (materialsToDistribute.Count == 1)
+                {
+                    asteroid.ForceBaseMaterial(materialsToDistribute[0], materialsToDistribute[0]);
+                }
+                else
+                {
+                    // Create a list of material assignments for each voxel cell that has content.
+                    IList<byte> currentMaterialList = asteroid.CalcVoxelMaterialList();
+                    List<byte> newMaterialDistribution = new List<byte>(currentMaterialList.Count);
+
+                    for (int i = 0; i < currentMaterialList.Count; i++)
+                    {
+                        // Assign a random material from the selected subset.
+                        newMaterialDistribution.Add(materialsToDistribute[random.Next(materialsToDistribute.Count)]);
+                    }
+                    
+                    newMaterialDistribution.Shuffle(random);
+                    asteroid.SetVoxelMaterialList(newMaterialDistribution);
+                }
+            }
 
             var tempfilename = TempfileUtil.NewFilename(MyVoxelMap.V2FileExtension);
             asteroid.Save(tempfilename);

@@ -643,11 +643,10 @@
                     var gm = (GeometryModel3D)c;
 
                     if (gm.Geometry is MeshGeometry3D g)
-                        geometries.Add(new MeshGeometery(g));
+                //geometries.Add(new MeshGeometery(g));
                 }
 
-                // TODO: If this is only ever used with one mesh then remove the MeshGeometry concept
-                Meshes = new ModelMesh[] { new ModelMesh(geometries.ToArray(), material, material) };
+                Meshes = geometries.Select(g => new ModelMesh(new MeshGeometery[] { g }, material, material)).ToArray();
                 NumGeometries = geometries.Count;
             }
         }

@@ -438,6 +438,10 @@ td.right { text-align: right; }";
                     var isNpc = ship.CubeGrid.CubeBlocks.Any(e => e is MyObjectBuilder_Cockpit && ((MyObjectBuilder_Cockpit)e).Autopilot != null);
 
                     int pcuToProduce = 0;
+                    decimal totalShipAmount = 0;
+                    double totalShipMass = 0;
+                    double totalShipVolume = 0;
+                    TimeSpan totalShipTime = TimeSpan.Zero;
 
                     foreach (var block in ship.CubeGrid.CubeBlocks)
                     {
@@ -452,7 +456,11 @@ td.right { text-align: right; }";
                         Position = ship.PositionAndOrientation.Value.Position,
                         EntityId = ship.EntityId,
                         BlockCount = ship.BlockCount,
-                        PCU = pcuToProduce
+                        PCU = pcuToProduce,
+                        Amount = totalShipAmount,
+                        Mass = totalShipMass,
+                        Volume = totalShipVolume,
+                        Time = totalShipTime
                     };
 
                     foreach (MyObjectBuilder_CubeBlock block in ship.CubeGrid.CubeBlocks)
@@ -531,7 +539,18 @@ td.right { text-align: right; }";
                                     #endregion
 
                                     float componentMass = componentList[i].Mass * 1;
-                                    cubeMass += componentMass;
+                                    //cubeMass += componentMass; // This is a local variable, not needed for ship total.
+
+                                    // Accumulate for ship.
+                                    totalShipAmount += 1; // Each component is 1 unit.
+                                    totalShipMass += componentMass;
+                                    totalShipVolume += (double)componentList[i].Volume * SpaceEngineersConsts.VolumeMultiplyer * 1;
+
+                                    var bp = SpaceEngineersApi.GetBlueprint(componentList[i].Id.TypeId, componentList[i].Id.SubtypeName);
+                                    if (bp != null && bp.Results != null && bp.Results.Length > 0)
+                                    {
+                                        totalShipTime += TimeSpan.FromSeconds(bp.BaseProductionTimeInSeconds * (double)1 / (double)bp.Results[0].Amount);
+                                    }
                                 }
                             }
                             else
@@ -555,12 +574,28 @@ td.right { text-align: right; }";
                                     #endregion
 
                                     var componentMass = cd.Mass * component.Count;
-                                    cubeMass += componentMass;
+                                    //cubeMass += componentMass; // This is a local variable, not needed for ship total.
+
+                                    // Accumulate for ship.
+                                    totalShipAmount += component.Count;
+                                    totalShipMass += componentMass;
+                                    totalShipVolume += (double)cd.Volume * SpaceEngineersConsts.VolumeMultiplyer * component.Count;
+                                    bld.AppendLine();
+            bld.AppendLine(Res.ClsReportHeaderAllShips);
+            bld.AppendFormat("{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\r\n", Res.ClsReportColShip, Res.ClsReportColEntityId, Res.ClsReportColPosition, Res.ClsReportColBlockCount, Res.ClsReportColPCU, Res.ClsReportColMass + " " + Res.GlobalSIMassKilogram, Res.ClsReportColVolume + " " + Res.GlobalSIVolumeLitre, Res.ClsReportColTime);
+            foreach (var ship in _allShips)
+            {
+                bld.AppendFormat("{0}\t{1}\t{2},{3},{4}\t{5:#,##0}\t{6:#,##0}\t{7:#,##0.000}\t{8:#,##0.000}\t{9}\r\n", ship.DisplayName, ship.EntityId, ship.Position.X, ship.Position.Y, ship.Position.Z, ship.BlockCount, ship.PCU, ship.Mass, ship.Volume, ship.Time);
+            }                                    var bp = SpaceEngineersApi.GetBlueprint(component.Definition.Id.TypeId, component.Definition.Id.SubtypeName);
+                                    if (bp != null && bp.Results != null && bp.Results.Length > 0)
+                                    {
+                                        totalShipTime += TimeSpan.FromSeconds(bp.BaseProductionTimeInSeconds * (double)component.Count / (double)bp.Results[0].Amount);
+                                    }
                                 }
                             }
 
                             blockTime = TimeSpan.FromSeconds(cubeBlockDefinition.IntegrityPointsPerSec != 0 ? cubeBlockDefinition.MaxIntegrity / cubeBlockDefinition.IntegrityPointsPerSec * block.BuildPercent : 0);
-                            blockTexture = (cubeBlockDefinition.Icons == null || cubeBlockDefinition.Icons.First() == null) ? null : SpaceEngineersCore.GetDataPathOrDefault(cubeBlockDefinition.Icons.First(), Path.Combine(contentPath, cubeBlockDefinition.Icons.First()));
+                            blockTexture = (cubeBlockDefinition.Icons == null || cubeBlockDefinition.Icons.First() == null) ? null : Path.Combine(contentPath, cubeBlockDefinition.Icons.First());
                             pcu = cubeBlockDefinition.PCU;
                         }
 
@@ -689,8 +724,7 @@ td.right { text-align: right; }";
                 return;
             }
 
-            var componentTexture = SpaceEngineersCore.GetDataPathOrDefault(cd.Icons.First(), Path.Combine(contentPath, cd.Icons.First()));
-
+                                        var componentTexture = Path.Combine(contentPath, cd.Icons.First());
             if (tallyTypeId == SpaceEngineersTypes.Ore)
             {
                 var mass = Math.Round((double)amountDecimal * cd.Mass, 7);
@@ -864,10 +898,29 @@ td.right { text-align: right; }";
                 #endregion
 
             }
-            //else if (typeId == SpaceEngineersConsts.CubeBlock)
             else // if (tallyItem is MyObjectBuilder_EntityBase)
             {
-                // TODO: missed a new object type?
+                // Add to generic items if not handled.
+                Log.Warning($"TallyItems: Unhandled object type encountered: TypeId={tallyTypeId}, SubtypeId={tallySubTypeId}");
+                if (accumulateItems != null)
+                {
+                    var mass = Math.Round((double)amountDecimal * cd.Mass, 7);
+                    var volume = Math.Round((double)amountDecimal * cd.Volume * SpaceEngineersConsts.VolumeMultiplyer, 7);
+                    var timeToMake = TimeSpan.Zero; // No blueprint for generic items
+
+                    var itemsKey = cd.DisplayNameText;
+                    if (accumulateItems.ContainsKey(itemsKey))
+                    {
+                        accumulateItems[itemsKey].Count += amountDecimal;
+                        accumulateItems[itemsKey].Mass += mass;
+                        accumulateItems[itemsKey].Volume += volume;
+                        // Time is zero
+                    }
+                    else
+                    {
+                        accumulateItems.Add(itemsKey, new ComponentItemModel { Name = cd.DisplayNameText, Count = amountDecimal, Mass = mass, Volume = volume, TypeId = tallyTypeId, SubtypeId = tallySubTypeId, TextureFile = componentTexture, Time = timeToMake });
+                    }
+                }
             }
         }
 
@@ -998,7 +1051,6 @@ td.right { text-align: right; }";
 
             #region Ship breakdown
 
-            // TODO:
 
             #endregion
 
@@ -1261,7 +1313,7 @@ td.right { text-align: right; }";
 
                 #region Ship breakdown
 
-                writer.BeginTable("1", "3", "0", new[] { Res.ClsReportColShip, Res.ClsReportColEntityId, Res.ClsReportColPosition, Res.ClsReportColBlockCount, Res.ClsReportColPCU });
+                writer.BeginTable("1", "3", "0", new[] { Res.ClsReportColShip, Res.ClsReportColEntityId, Res.ClsReportColPosition, Res.ClsReportColBlockCount, Res.ClsReportColPCU, Res.ClsReportColMass + " " + Res.GlobalSIMassKilogram, Res.ClsReportColVolume + " " + Res.GlobalSIVolumeLitre, Res.ClsReportColTime });
                 foreach (var ship in _allShips)
                 {
                     writer.RenderBeginTag(HtmlTextWriterTag.Tr);
@@ -1275,8 +1327,11 @@ td.right { text-align: right; }";
                     writer.AddAttribute(HtmlTextWriterAttribute.Class, "right");
                     writer.RenderElement(HtmlTextWriterTag.Td, "{0:#,##0}", ship.PCU);
 
-
-                    // TODO: more detail.
+                    writer.AddAttribute(HtmlTextWriterAttribute.Class, "right");
+                    writer.RenderElement(HtmlTextWriterTag.Td, "{0:#,##0.000}", ship.Mass);
+                    writer.AddAttribute(HtmlTextWriterAttribute.Class, "right");
+                    writer.RenderElement(HtmlTextWriterTag.Td, "{0:#,##0.000}", ship.Volume);
+                    writer.RenderElement(HtmlTextWriterTag.Td, "{0}", ship.Time);
 
                     writer.RenderEndTag(); // Tr
                 }
@@ -1665,10 +1720,10 @@ td.right { text-align: right; }";
             public long EntityId { get; set; }
             public int BlockCount { get; set; }
             public int PCU { get; set; }
-            //public decimal Amount { get; set; }
-            //public double Mass { get; set; }
-            //public double Volume { get; set; }
-            //public TimeSpan Time { get; set; }
+            public decimal Amount { get; set; }
+            public double Mass { get; set; }
+            public double Volume { get; set; }
+            public TimeSpan Time { get; set; }
         }
 
         #endregion

@@ -100,7 +100,7 @@
         }
 
         public static MyVoxelMap BuildAsteroidSphere(bool multiThread, double radius, byte materialIndex, byte faceMaterialIndex,
-            bool hollow = false, int shellWidth = 0)
+            bool hollow = false, int shellWidth = 0, Action<double, double> resetProgress = null, Action incrementProgress = null)
         {
             int length = (int)((radius * 2) + 2);
             var buildSize = CalcRequiredSize(length);
@@ -123,7 +123,7 @@
                 }
             }
 
-            return BuildAsteroid(multiThread, buildSize, materialIndex, faceMaterialIndex, CellAction);
+            return BuildAsteroid(multiThread, buildSize, materialIndex, faceMaterialIndex, CellAction, resetProgress, incrementProgress);
         }
 
         public static byte GetSphereVolume(ref VRageMath.Vector3D voxelPosition, double radius, VRageMath.Vector3D center)
@@ -195,13 +195,13 @@
         /// Builds an asteroid Voxel. Voxel detail will be completed by function callbacks.
         /// This allows for muti-threading, and generating content via algorithims.
         /// </summary>
-        public static MyVoxelMap BuildAsteroid(bool multiThread, Vector3I size, byte materialIndex, byte? faceMaterialIndex, VoxelBuilderAction func)
+        public static MyVoxelMap BuildAsteroid(bool multiThread, Vector3I size, byte materialIndex, byte? faceMaterialIndex, VoxelBuilderAction func, Action<double, double> resetProgress = null, Action incrementProgress = null)
         {
             var voxelMap = new MyVoxelMap();
 
             var buildSize = CalcRequiredSize(size);
             voxelMap.Create(buildSize, materialIndex);
-            ProcessAsteroid(voxelMap, multiThread, materialIndex, func, true);
+            ProcessAsteroid(voxelMap, multiThread, materialIndex, func, true, resetProgress, incrementProgress);
 
             // This should no longer be required.
             //if (faceMaterialIndex != null)
@@ -220,7 +220,7 @@
         /// Processes an asteroid Voxel using function callbacks.
         /// This allows for muti-threading, and generating content via algorithims.
         /// </summary>
-        public static void ProcessAsteroid(MyVoxelMap voxelMap, bool multiThread, byte materialIndex, VoxelBuilderAction func, bool readWrite = true)
+        public static void ProcessAsteroid(MyVoxelMap voxelMap, bool multiThread, byte materialIndex, VoxelBuilderAction func, bool readWrite = true, Action<double, double> resetProgress = null, Action incrementProgress = null)
         {
             Debug.Write($"Building Asteroid : {0.0:000},");
             Console.Write($"Building Asteroid : {0.0:000},");
@@ -228,9 +228,9 @@
             var timer = Stopwatch.StartNew();
 
             if (multiThread)
-                ProcessAsteroidMultiThread(voxelMap, materialIndex, func, readWrite);
+                ProcessAsteroidMultiThread(voxelMap, materialIndex, func, readWrite, resetProgress, incrementProgress);
             else
-                ProcessAsteroidSingleThread(voxelMap, materialIndex, func, readWrite);
+                ProcessAsteroidSingleThread(voxelMap, materialIndex, func, readWrite, resetProgress, incrementProgress);
 
             timer.Stop();
 
@@ -242,11 +242,13 @@
             Console.WriteLine($" Done. | {timer.Elapsed}  | VoxCells {voxelMap.VoxCells:#,##0}");
         }
 
-        static void ProcessAsteroidSingleThread(MyVoxelMap voxelMap, byte materialIndex, VoxelBuilderAction func, bool readWrite)
+        static void ProcessAsteroidSingleThread(MyVoxelMap voxelMap, byte materialIndex, VoxelBuilderAction func, bool readWrite, Action<double, double> resetProgress, Action incrementProgress)
         {
             long counterTotal = (long)voxelMap.Size.X * voxelMap.Size.Y * voxelMap.Size.Z;
             long counter = 0;
             decimal progress = 0;
+
+            resetProgress?.Invoke(0, counterTotal);
 
             const int cellSize = 64;
 
@@ -295,6 +297,8 @@
 
                                     if (args.MaterialIndex != cellMaterial)
                                         oldCache.Set(MyStorageDataTypeEnum.Material, ref p, args.MaterialIndex);
+
+                                    incrementProgress?.Invoke();
                                 }
                             }
                         }
@@ -315,14 +319,15 @@
             }
         }
 
-        static void ProcessAsteroidMultiThread(MyVoxelMap voxelMap, byte materialIndex, VoxelBuilderAction func, bool readWrite)
+        static void ProcessAsteroidMultiThread(MyVoxelMap voxelMap, byte materialIndex, VoxelBuilderAction func, bool readWrite, Action<double, double> resetProgress, Action incrementProgress)
         {
             long counterTotal = (long)voxelMap.Size.X * voxelMap.Size.Y * voxelMap.Size.Z;
             long counter = 0;
             decimal progress = 0;
 
-            // TODO: re-write the multi thread processing to be more stable.
-            // But still try and max out the processors.
+            resetProgress?.Invoke(0, counterTotal);
+
+
 
             const int cellSize = 64;
 
@@ -346,7 +351,7 @@
                         Vector3I maxRange = block + cacheSize - 1;
                         voxelMap.Storage.ReadRange(oldCache, MyStorageDataTypeFlags.ContentAndMaterial, 0, block, maxRange);
 
-                        // TODO: Parallel.For
+
                         var task = Task.Factory.StartNew(LoopBody, new MyVoxelTaskWorker(block, oldCache));
 
                         tasks.Add(task);
@@ -384,7 +389,11 @@
 
                                         if (args.MaterialIndex != cellMaterial)
                                             cache.Set(MyStorageDataTypeEnum.Material, ref p, args.MaterialIndex);
-                                    }
+
+                                        lock (Locker)
+                                        {
+                                            incrementProgress?.Invoke();
+                                        }
                                 }
                             }
 

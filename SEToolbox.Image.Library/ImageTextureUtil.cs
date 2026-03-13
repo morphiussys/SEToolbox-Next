@@ -301,10 +301,15 @@
 
             if (extension == ".png")
             {
-                // TODO: rescale the bitmap to specified width/height.
                 try
                 {
-                    return ImageHelper.ConvertBitmapToBitmapImage((Bitmap)Image.FromFile(filename, true));
+                    var bitmap = (Bitmap)Image.FromFile(filename, true);
+                    if (width != -1 && height != -1)
+                    {
+                        // Rescale the bitmap to specified width/height.
+                        bitmap = ImageHelper.ResizeImage(bitmap, new Size(width, height));
+                    }
+                    return ImageHelper.ConvertBitmapToBitmapImage(bitmap);
                 }
                 catch { return null; }
             }
@@ -362,8 +367,13 @@
 
             if (extension == ".png")
             {
-                // TODO: rescale the bitmap to specified width/height.
-                return (Bitmap)Image.FromFile(filename, true);
+                var bitmap = (Bitmap)Image.FromFile(filename, true);
+                if (width != -1 && height != -1)
+                {
+                    // Rescale the bitmap to specified width/height.
+                    bitmap = ImageHelper.ResizeImage(bitmap, new Size(width, height));
+                }
+                return bitmap;
             }
             if (extension == ".dds")
             {

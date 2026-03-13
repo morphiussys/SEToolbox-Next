@@ -325,7 +325,7 @@
                     IsBusy = true;
 
 
-                    // TODO: planet details
+
 
                     _voxelMap.RefreshAssets();
                     _contentCenter = _voxelMap.ContentCenter;
@@ -345,8 +345,7 @@
             if (_asyncWorker != null && _asyncWorker.IsBusy && _asyncWorker.WorkerSupportsCancellation)
             {
                 _asyncWorker.CancelAsync();
-
-                // TODO: kill file access to the Zip reader?
+                _voxelMap?.Dispose(); // Dispose of the voxel map to release file handles, including potential Zip readers.
             }
         }
 

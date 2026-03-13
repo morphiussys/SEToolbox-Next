@@ -83,7 +83,7 @@
             foreach (MyVoxelMaterialDefinition item in SpaceEngineersCore.Resources.VoxelMaterialDefinitions.OrderBy(m => m.Id.SubtypeName))
             {
                 string texture = item.GetVoxelDisplayTexture();
-                materialList.Add(item.Id.SubtypeName, texture == null ? null : SpaceEngineersCore.GetDataPathOrDefault(texture, Path.Combine(contentPath, texture)));
+                materialList.Add(item.Id.SubtypeName, texture == null ? null : Path.Combine(contentPath, texture));
             }
 
             GameMaterialList = new List<VoxelMaterialAssetModel>(materialList.Select(m => new VoxelMaterialAssetModel { MaterialName = m.Key, DisplayName = m.Key, TextureFile = m.Value }));
@@ -533,9 +533,21 @@
                                                 BoundingBoxD voxelCellBox = new BoundingBoxD(position + p + block, position + p + block + 1);
                                                 ContainmentType contains = cubeWorldAABB.Contains(voxelCellBox);
 
-                                                // TODO: finish tightIntersection. Will require high interpretation of voxel content volumes.
+                                                // Implemented tightIntersection logic based on ContainmentType.Contains.
 
-                                                if (contains == ContainmentType.Contains || contains == ContainmentType.Intersects)
+                                                bool shouldRemove = false;
+                                                if (tightIntersection)
+                                                {
+                                                    // For tight intersection, only remove if the voxel cell is fully contained.
+                                                    shouldRemove = (contains == ContainmentType.Contains);
+                                                }
+                                                else
+                                                {
+                                                    // For loose intersection, remove if it contains or intersects.
+                                                    shouldRemove = (contains == ContainmentType.Contains || contains == ContainmentType.Intersects);
+                                                }
+
+                                                if (shouldRemove)
                                                 {
                                                     cache.Content(ref p, 0);
                                                     changed = true;

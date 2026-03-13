@@ -125,18 +125,18 @@
         [TestMethod, TestCategory("UnitTest")]
         public void LoadBrokenModel()
         {
-            // TODO: finish testing the model.
             const string modelFile = @".\TestAssets\LibertyStatue.obj";
 
             var cubic = Modelling.ReadModelVolmetic(modelFile, 0, null, ModelTraceVoxel.Thin);
 
-            //var size = cubic.Length * cubic[0].Length * cubic[0][0].Length;
-            //Assert.AreEqual(72, size, "Array length size must match.");
+            Assert.IsNotNull(cubic, "Cubic array should not be null.");
+            Assert.IsTrue(cubic.Length > 0, "Cubic X dimension should be greater than 0.");
+            Assert.IsTrue(cubic[0].Length > 0, "Cubic Y dimension should be greater than 0.");
+            Assert.IsTrue(cubic[0][0].Length > 0, "Cubic Z dimension should be greater than 0.");
 
-            //Assert.AreEqual(4, cubic.Length, "Array size must match.");
-            //Assert.AreEqual(6, cubic[0].Length, "Array size must match.");
-            //Assert.AreEqual(3, cubic[0][0].Length, "Array size must match.");
-        }
+            var cubicCount = Modelling.CountCubic(cubic);
+            Assert.IsTrue(cubicCount.ContainsKey(CubeType.Cube), "Cubic array should contain CubeType.Cube.");
+            Assert.IsTrue(cubicCount[CubeType.Cube] > 0, "Cube count should be greater than 0.");
 
         [TestMethod, TestCategory("UnitTest")]
         public void GenerateModelSimpleVolumentricFill()

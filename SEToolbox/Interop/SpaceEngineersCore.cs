@@ -130,7 +130,7 @@
 
             Log.Debug("Load config.");
 
-            MySandboxGame.Config = new MyConfig("SpaceEngineers.cfg"); // TODO: Is specific to SE, not configurable to ME.
+            MySandboxGame.Config = new MyConfig("SpaceEngineers.cfg");
             MySandboxGame.Config.Load();
 
             Log.Debug("SetupPerGameSettings");

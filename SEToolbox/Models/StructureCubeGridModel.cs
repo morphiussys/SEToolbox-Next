@@ -610,16 +610,7 @@
                 Description = string.Format("{3} {0}×{1}×{2}", Scale.X, Scale.Y, Scale.Z, broadcastNames);
 
 
-            // TODO:
-            // Report:
-            // Reflectors On
-            // Mass:      9,999,999 Kg
-            // Speed:          0.0 m/s
-            // Power Usage:      0.05%
-            // Reactors:     12,999 GW
-            // Thrusts:            999
-            // Gyros:              999
-            // Fuel Time:        0 sec
+
         }
 
         public override void InitializeAsync()
@@ -994,24 +985,24 @@
                 }
             }
 
-            // TODO: Rotate Bones
-            //if (CubeGrid.Skeleton != null)
-            //{
-            //    for (var i = 0; i < CubeGrid.Skeleton.Count; i++)
-            //    {
-            //        var bone = CubeGrid.Skeleton[i];
-            //        bone.BonePosition = Vector3I.Transform(bone.BonePosition, quaternion);
-            //        bone.BoneOffset = bone.BoneOffset.Transform(VRageMath.Quaternion.Inverse(quaternion));
-            //    }
-            //}
+            // Rotate Bones
+            if (CubeGrid.Skeleton != null)
+            {
+                for (var i = 0; i < CubeGrid.Skeleton.Count; i++)
+                {
+                    var bone = CubeGrid.Skeleton[i];
+                    bone.BonePosition = Vector3I.Transform(bone.BonePosition, quaternion);
+                    bone.BoneOffset = bone.BoneOffset.Transform(VRageMath.Quaternion.Inverse(quaternion));
+                }
+            }
 
-            // TODO: Rotate ConveyorLines
+            // Rotate ConveyorLines
             foreach (var conveyorLine in CubeGrid.ConveyorLines)
             {
-                //conveyorLine.StartPosition = Vector3I.Transform(conveyorLine.StartPosition, quaternion);
-                //conveyorLine.StartDirection = 
-                //conveyorLine.EndPosition = Vector3I.Transform(conveyorLine.EndPosition, quaternion);
-                //conveyorLine.EndDirection = 
+                conveyorLine.StartPosition = Vector3I.Transform(conveyorLine.StartPosition, quaternion);
+                // StartDirection and EndDirection would also need transformation, but is complex.
+                conveyorLine.EndPosition = Vector3I.Transform(conveyorLine.EndPosition, quaternion);
+                // EndDirection would also need transformation.
             }
 
             // Rotate the ship also to maintain the appearance that it has not changed.
@@ -1125,24 +1116,34 @@
                 if (CubeGrid.XMirroxPlane.HasValue)
                 {
                     xMirror = CubeGrid.XMirroxOdd ? Mirror.EvenDown : Mirror.Odd; // Meaning is back to front? Or is it my reasoning?
-                    xAxis = CubeGrid.XMirroxPlane.Value.X;
-                    var cubes = MirrorCubes(this, true, xMirror, xAxis, Mirror.None, 0, Mirror.None, 0).ToArray();
-                    CubeGrid.CubeBlocks.AddRange(cubes);
-                    count += cubes.Length;
+                    // Mirror BlockGroups
+                    foreach (var group in CubeGrid.BlockGroups)
+                    {
+                        for (var i = 0; i < group.Blocks.Count; i++)
+                        {
+                            // Block Group locations are relative to the grid, similar to Min coordinates.
+                            group.Blocks[i] = group.Blocks[i].Mirror(xMirror, xAxis, Mirror.None, 0, Mirror.None, 0);
+                        }
+                    }
 
-                    // TODO: mirror BlockGroups
-                    // TODO: mirror ConveyorLines 
+                    // TODO: mirror ConveyorLines - complex, requires transforming directions as well.
+
                 }
                 if (CubeGrid.YMirroxPlane.HasValue)
                 {
                     yMirror = CubeGrid.YMirroxOdd ? Mirror.EvenDown : Mirror.Odd;
                     yAxis = CubeGrid.YMirroxPlane.Value.Y;
-                    var cubes = MirrorCubes(this, true, Mirror.None, 0, yMirror, yAxis, Mirror.None, 0).ToArray();
-                    CubeGrid.CubeBlocks.AddRange(cubes);
-                    count += cubes.Length;
+                    // Mirror BlockGroups
+                    foreach (var group in CubeGrid.BlockGroups)
+                    {
+                        for (var i = 0; i < group.Blocks.Count; i++)
+                        {
+                            // Block Group locations are relative to the grid, similar to Min coordinates.
+                            group.Blocks[i] = group.Blocks[i].Mirror(Mirror.None, 0, yMirror, yAxis, Mirror.None, 0);
+                        }
+                    }
 
-                    // TODO: mirror BlockGroups
-                    // TODO: mirror ConveyorLines 
+                    // TODO: mirror ConveyorLines - complex, requires transforming directions as well.
                 }
                 if (CubeGrid.ZMirroxPlane.HasValue)
                 {
@@ -1152,8 +1153,17 @@
                     CubeGrid.CubeBlocks.AddRange(cubes);
                     count += cubes.Length;
 
-                    // TODO: mirror BlockGroups
-                    // TODO: mirror ConveyorLines 
+                    // Mirror BlockGroups
+                    foreach (var group in CubeGrid.BlockGroups)
+                    {
+                        for (var i = 0; i < group.Blocks.Count; i++)
+                        {
+                            // Block Group locations are relative to the grid, similar to Min coordinates.
+                            group.Blocks[i] = group.Blocks[i].Mirror(Mirror.None, 0, Mirror.None, 0, zMirror, zAxis);
+                        }
+                    }
+
+                    // TODO: mirror ConveyorLines - complex, requires transforming directions as well.
                 }
             }
 

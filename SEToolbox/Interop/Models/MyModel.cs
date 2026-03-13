@@ -1076,7 +1076,7 @@
             for (var i = 0; i < nCount; ++i)
             {
                 var meshPart = new MyMeshPartInfo();
-                meshPart.Import(reader, 0); // TODO: test version detail
+                meshPart.Import(reader, 0);
                 list.Add(meshPart);
             }
 

@@ -35,6 +35,7 @@
     public enum ImportArmorType
     {
         Light,
-        Heavy
+        Heavy,
+        Round
     };
 }

@@ -332,12 +332,13 @@
 
                 originalFile = string.Format("sphere_{0}_{1}_{2}{3}", materialName.ToLowerInvariant(), SphereRadius, SphereShellRadius, MyVoxelMap.V2FileExtension);
 
-                using var asteroid = MyVoxelBuilder.BuildAsteroidSphere(SphereRadius > 32, SphereRadius, materialIndex, materialIndex, SphereShellRadius != 0, SphereShellRadius);
-                // TODO: progress bar.
+                using var asteroid = MyVoxelBuilder.BuildAsteroidSphere(SphereRadius > 32, SphereRadius, materialIndex, materialIndex, SphereShellRadius != 0, SphereShellRadius, MainViewModel.ResetProgress, MainViewModel.IncrementProgress);
+                // Progress bar is implemented above.
                 asteroidCenter = asteroid.BoundingContent.Center;
                 asteroidSize = asteroid.BoundingContent.Size + 1; // Content size
                 SourceFile = TempfileUtil.NewFilename(MyVoxelMap.V2FileExtension);
                 asteroid.Save(SourceFile);
+                MainViewModel.ClearProgress(); // Clear progress after save.
             }
 
             // automatically number all files, and check for duplicate filenames.

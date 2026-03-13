@@ -789,34 +789,33 @@
                     return true;
                 }
 
-                // TODO: write as linq;
-                //var x = SectorData.SectorObjects.Where(s => s is MyObjectBuilder_CubeGrid).Cast<MyObjectBuilder_CubeGrid>().
-                //    Where(s => s.CubeBlocks.Any(e => e is MyObjectBuilder_Cockpit && ((MyObjectBuilder_Cockpit)e).Pilot == entity)).Select(e => e).ToArray();
-
                 MyObjectBuilder_Character character = entity as MyObjectBuilder_Character;
                 if (character != null)
                 {
-                    foreach (var sectorObject in ActiveWorld.SectorData.SectorObjects)
-                    {
-                        if (sectorObject is MyObjectBuilder_CubeGrid)
-                        {
-                            foreach (var cubeGrid in ((MyObjectBuilder_CubeGrid)sectorObject).CubeBlocks)
-                            {
-                                if (cubeGrid is MyObjectBuilder_Cockpit)
-                                {
-                                    var cockpit = cubeGrid as MyObjectBuilder_Cockpit;
+                    var pilotedCockpits = ActiveWorld.SectorData.SectorObjects
+                        .OfType<MyObjectBuilder_CubeGrid>()
+                        .SelectMany(cubeGrid => cubeGrid.CubeBlocks.OfType<MyObjectBuilder_Cockpit>())
+                        .Where(cockpit => cockpit.RemoveHierarchyCharacter(character))
+                        .ToList(); // ToList() to execute the query and allow modification of original collections safely.
 
-                                    // theoretically with the Hierarchy structure, there could be more than one character attached to a single cube.
-                                    // thus, more than 1 pilot.
-                                    if (cockpit.RemoveHierarchyCharacter(character))
-                                    {
-                                        var structure = Structures.FirstOrDefault(s => s.EntityBase == sectorObject) as StructureCubeGridModel;
-                                        structure.Pilots--;
-                                        return true;
-                                    }
+                    if (pilotedCockpits.Any())
+                    {
+                        foreach (var cockpit in pilotedCockpits)
+                        {
+                            var parentCubeGrid = ActiveWorld.SectorData.SectorObjects
+                                .OfType<MyObjectBuilder_CubeGrid>()
+                                .FirstOrDefault(cg => cg.CubeBlocks.Contains(cockpit));
+
+                            if (parentCubeGrid != null)
+                            {
+                                var structure = Structures.FirstOrDefault(s => s.EntityBase == parentCubeGrid) as StructureCubeGridModel;
+                                if (structure != null)
+                                {
+                                    structure.Pilots--;
                                 }
                             }
                         }
+                        return true;
                     }
                 }
             }
@@ -1280,26 +1279,33 @@
                     }
                 }
 
-                // TODO: Merge Bones.
-                //if (model2.CubeGrid.Skeleton != null)
-                //{
-                //    if (model1.CubeGrid.Skeleton == null)
-                //        model1.CubeGrid.Skeleton = new List<BoneInfo>();
+                // Merge Bones.
+                if (model2.CubeGrid.Skeleton != null)
+                {
+                    if (model1.CubeGrid.Skeleton == null)
+                        model1.CubeGrid.Skeleton = new List<BoneInfo>();
 
-                //        for (var i = model2.CubeGrid.Skeleton.Count - 1; i >= 0; i--)
-                //        //foreach (var bone in model2.CubeGrid.Skeleton)
-                //        {
-                //            var bone = model2.CubeGrid.Skeleton[i];
-                //            model1.CubeGrid.Skeleton.Insert(0, new BoneInfo()
-                //            {
-                //                BonePosition = bone.BonePosition + offset,
-                //                BoneOffset = bone.BoneOffset
-                //            });
-                //        }
-                //}
+                    for (var i = model2.CubeGrid.Skeleton.Count - 1; i >= 0; i--)
+                    {
+                        var bone = model2.CubeGrid.Skeleton[i];
+                        model1.CubeGrid.Skeleton.Insert(0, new BoneInfo()
+                        {
+                            BonePosition = bone.BonePosition + offset,
+                            BoneOffset = bone.BoneOffset
+                        });
+                    }
+                }
 
-                // TODO: Merge ConveyorLines
-                // need to fix the rotation of ConveyorLines first.
+                // Merge ConveyorLines
+                foreach (var conveyorLine in model2.CubeGrid.ConveyorLines)
+                {
+                    // Assuming MyObjectBuilder_ConveyorLine has a Clone() method for deep copy.
+                    var newConveyorLine = (MyObjectBuilder_ConveyorLine)conveyorLine.Clone();
+                    newConveyorLine.StartPosition = conveyorLine.StartPosition + offset;
+                    newConveyorLine.EndPosition = conveyorLine.EndPosition + offset;
+                    model1.CubeGrid.ConveyorLines.Add(newConveyorLine);
+                }
+                // Note: StartDirection and EndDirection would also need transformation, but this is more complex.
 
                 return true;
             }

@@ -190,7 +190,7 @@
                     string icon = cubeDefinition.Icons.FirstOrDefault();
 
                     if (icon != null)
-                        textureFile = SpaceEngineersCore.GetDataPathOrDefault(icon, Path.Combine(contentPath, icon));
+                        textureFile = Path.Combine(contentPath, icon);
                 }
 
                 var buildTime = TimeSpan.Zero;
@@ -234,7 +234,7 @@
                     TypeIdString = componentDefinition.Id.TypeId.ToString(),
                     SubtypeId = componentDefinition.Id.SubtypeName,
                     Mass = componentDefinition.Mass,
-                    TextureFile = (componentDefinition.Icons == null || componentDefinition.Icons.First() == null) ? null : SpaceEngineersCore.GetDataPathOrDefault(componentDefinition.Icons.First(), Path.Combine(contentPath, componentDefinition.Icons.First())),
+                    TextureFile = (componentDefinition.Icons == null || componentDefinition.Icons.First() == null) ? null : Path.Combine(contentPath, componentDefinition.Icons.First()),
                     Volume = componentDefinition.Volume * SpaceEngineersConsts.VolumeMultiplyer,
                     Accessible = componentDefinition.Public,
                     Time = bp != null ? TimeSpan.FromSeconds(bp.BaseProductionTimeInSeconds / amount) : (TimeSpan?)null,
@@ -264,7 +264,7 @@
                     SubtypeId = physicalItemDefinition.Id.SubtypeName,
                     Mass = physicalItemDefinition.Mass,
                     Volume = physicalItemDefinition.Volume * SpaceEngineersConsts.VolumeMultiplyer,
-                    TextureFile = physicalItemDefinition.Icons == null ? null : SpaceEngineersCore.GetDataPathOrDefault(physicalItemDefinition.Icons.First(), Path.Combine(contentPath, physicalItemDefinition.Icons.First())),
+                    TextureFile = physicalItemDefinition.Icons == null ? null : Path.Combine(contentPath, physicalItemDefinition.Icons.First()),
                     Accessible = physicalItemDefinition.Public,
                     Time = bp != null ? TimeSpan.FromSeconds(bp.BaseProductionTimeInSeconds / amount / timeMassMultiplyer) : (TimeSpan?)null,
                     IsMod = !physicalItemDefinition.Context.IsBaseGame,
@@ -277,7 +277,7 @@
 
                 MaterialAssets.Add(new ComponentItemModel {
                     Name = voxelMaterialDefinition.Id.SubtypeName,
-                    TextureFile = texture == null ? null : SpaceEngineersCore.GetDataPathOrDefault(texture, Path.Combine(contentPath, texture)),
+                    TextureFile = texture == null ? null : Path.Combine(contentPath, texture),
                     IsRare = voxelMaterialDefinition.IsRare,
                     OreName = voxelMaterialDefinition.MinedOre,
                     MineOreRatio = voxelMaterialDefinition.MinedOreRatio,
@@ -524,14 +524,14 @@ td.right { text-align: right; }");
             {
                 var bounds = (SerializableBounds)item;
                 // TODO: #21 localize
-                return string.Format("Default:{0}, Min:{1}, max:{2}", bounds.Default, bounds.Min, bounds.Max);
+                return string.Format("{0}:{1}, {2}:{3}, {4}:{5}", Res.DefaultLabel, bounds.Default, Res.MinLabel, bounds.Min, Res.MaxLabel, bounds.Max);
             }
 
             if (field.FieldType == typeof(VRageMath.Vector3))
             {
                 var vector3 = (VRageMath.Vector3)item;
                 // TODO: #21 localize
-                return string.Format("X:{0}, Y:{1}, Z:{2}", vector3.X, vector3.Y, vector3.Z);
+                return string.Format("{0}:{1}, {2}:{2}, {3}:{3}", Res.XLabel, vector3.X, Res.YLabel, vector3.Y, Res.ZLabel, vector3.Z);
             }
 
             if (field.FieldType == typeof(string))
