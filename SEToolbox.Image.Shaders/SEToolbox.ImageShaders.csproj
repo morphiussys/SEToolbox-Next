@@ -23,6 +23,7 @@
     <Effect Include="ShaderSource\Greyscale.fx" />
     <Effect Include="ShaderSource\Desaturate.fx" />
     <Resource Include="ShaderSource\*.ps" />
+    <Compile Include="EffectFiles\DesaturateEffect.cs" />
   </ItemGroup>
 
   <Target Name="EffectCompile" Condition="'@(Effect)' != '' " BeforeTargets="PrepareResourceNames">

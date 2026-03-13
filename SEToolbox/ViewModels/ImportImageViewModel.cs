@@ -466,7 +466,7 @@
             {
                 Position = adjustedPosition,
                 Forward = Forward.ToVector3(),
-                Up = Up.ToVerage, 
+                Up = Up.ToVector3()
 
             // Large|BlockArmor|Corner
             // Large|RoundArmor_|Corner
