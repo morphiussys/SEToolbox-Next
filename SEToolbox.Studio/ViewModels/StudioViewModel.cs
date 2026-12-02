@@ -54,6 +54,10 @@ namespace SEToolbox.Studio.ViewModels
         public ObservableCollection<PbScriptEntry> PbScripts { get; } = new ObservableCollection<PbScriptEntry>();
         public ObservableCollection<CustomDataEntry> CustomDataItems { get; } = new ObservableCollection<CustomDataEntry>();
         public ObservableCollection<OwnerPcuSummary> OwnerPcus { get; } = new ObservableCollection<OwnerPcuSummary>();
+        public ObservableCollection<PlayerIdentitySummary> WorldPlayers { get; } = new ObservableCollection<PlayerIdentitySummary>();
+        public ObservableCollection<string> AvailableCubeSubtypes { get; } = new ObservableCollection<string>();
+        public ObservableCollection<InventoryItemSummary> CubeInventory { get; } = new ObservableCollection<InventoryItemSummary>();
+        public ObservableCollection<WorldComponentSummary> GridConstruction { get; } = new ObservableCollection<WorldComponentSummary>();
         public string[] AvailableSkins => GridCustomizerService.CommonArmorSkins;
 
         private WorldInfo _selectedWorld;
@@ -162,9 +166,35 @@ namespace SEToolbox.Studio.ViewModels
         public CubeSummary SelectedCube
         {
             get => _selectedCube;
-            set { _selectedCube = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasSelectedCube)); }
+            set { _selectedCube = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasSelectedCube)); RefreshCubeInventory(); }
         }
         public bool HasSelectedCube => SelectedCube != null;
+
+        private PlayerIdentitySummary _selectedPlayer;
+        public PlayerIdentitySummary SelectedPlayer { get => _selectedPlayer; set { _selectedPlayer = value; OnPropertyChanged(); } }
+
+        private string _replaceToSubtype = string.Empty;
+        public string ReplaceToSubtype { get => _replaceToSubtype; set { _replaceToSubtype = value ?? string.Empty; OnPropertyChanged(); } }
+
+        private byte _cubeColorR = 180;
+        public byte CubeColorR { get => _cubeColorR; set { _cubeColorR = value; OnPropertyChanged(); } }
+        private byte _cubeColorG = 180;
+        public byte CubeColorG { get => _cubeColorG; set { _cubeColorG = value; OnPropertyChanged(); } }
+        private byte _cubeColorB = 180;
+        public byte CubeColorB { get => _cubeColorB; set { _cubeColorB = value; OnPropertyChanged(); } }
+
+        private InventoryItemSummary _selectedInventoryItem;
+        public InventoryItemSummary SelectedInventoryItem { get => _selectedInventoryItem; set { _selectedInventoryItem = value; OnPropertyChanged(); } }
+
+        private string _newInvCategory = "Component";
+        public string NewInvCategory { get => _newInvCategory; set { _newInvCategory = value ?? "Component"; OnPropertyChanged(); } }
+        private string _newInvSubtype = "SteelPlate";
+        public string NewInvSubtype { get => _newInvSubtype; set { _newInvSubtype = value ?? string.Empty; OnPropertyChanged(); } }
+        private decimal _newInvAmount = 50;
+        public decimal NewInvAmount { get => _newInvAmount; set { _newInvAmount = value; OnPropertyChanged(); } }
+
+        private string _gridConstructionSummary = string.Empty;
+        public string GridConstructionSummary { get => _gridConstructionSummary; set { _gridConstructionSummary = value; OnPropertyChanged(); } }
 
         private string _selectedSkin = string.Empty;
         public string SelectedSkin
@@ -210,6 +240,8 @@ namespace SEToolbox.Studio.ViewModels
 
         public bool HasSelection => _selectedEntities.Count > 0 || SelectedEntity != null;
         public bool IsMultiSelected => _selectedEntities.Count > 1;
+        public bool IsTwoGridsSelected => _selectedEntities.Count == 2 && _selectedEntities.All(IsGridKind);
+        public bool IsTwoVoxelsSelected => _selectedEntities.Count == 2 && _selectedEntities.All(e => e.Kind == EntityKind.Voxel);
         public bool IsSingleSelected => !IsMultiSelected && SelectedEntity != null;
         public bool HasAnyGridSelected => _selectedEntities.Any(IsGridKind) || IsGridKind(SelectedEntity);
         public string MultiSelectSummaryText =>
@@ -262,6 +294,19 @@ namespace SEToolbox.Studio.ViewModels
         public ICommand SnapToPlanetCommand { get; }
         public ICommand SelectJoinedMechanicalCommand { get; }
         public ICommand SelectJoinedAllCommand { get; }
+        public ICommand RotatePitchCommand { get; }
+        public ICommand RotateYawCommand { get; }
+        public ICommand RotateRollCommand { get; }
+        public ICommand MirrorGridXCommand { get; }
+        public ICommand MergeGridsCommand { get; }
+        public ICommand MergeVoxelsCommand { get; }
+        public ICommand RegeneratePlanetCommand { get; }
+        public ICommand ReplaceCubesCommand { get; }
+        public ICommand ApplyCubeColorCommand { get; }
+        public ICommand AssignCubeOwnerCommand { get; }
+        public ICommand AssignCubeBuiltByCommand { get; }
+        public ICommand AddCubeInventoryCommand { get; }
+        public ICommand RemoveCubeInventoryCommand { get; }
 
         public event Action<IReadOnlyCollection<long>> SelectEntitiesRequested;
 
@@ -306,6 +351,19 @@ namespace SEToolbox.Studio.ViewModels
             SnapToPlanetCommand = new RelayCommand(_ => RunGridAction(() => _session.SnapGridAboveNearestPlanet(SelectedEntity.EntityId, 150.0), "Snapped grid +150m above nearest planet."), _ => IsGridSelected);
             SelectJoinedMechanicalCommand = new RelayCommand(_ => SelectJoinedGrids(false), _ => IsGridSelected);
             SelectJoinedAllCommand = new RelayCommand(_ => SelectJoinedGrids(true), _ => IsGridSelected);
+            RotatePitchCommand = new RelayCommand(_ => RunGridAction(() => _session.RotateGrid90(SelectedEntity.EntityId, 0), "Rotated grid +90° Pitch (X)."), _ => IsGridSelected);
+            RotateYawCommand = new RelayCommand(_ => RunGridAction(() => _session.RotateGrid90(SelectedEntity.EntityId, 1), "Rotated grid +90° Yaw (Y)."), _ => IsGridSelected);
+            RotateRollCommand = new RelayCommand(_ => RunGridAction(() => _session.RotateGrid90(SelectedEntity.EntityId, 2), "Rotated grid +90° Roll (Z)."), _ => IsGridSelected);
+            MirrorGridXCommand = new RelayCommand(_ => RunGridCountAction(() => _session.MirrorGridX(SelectedEntity.EntityId), "blocks mirrored on X"), _ => IsGridSelected);
+            MergeGridsCommand = new RelayCommand(_ => MergeTwoGrids(), _ => IsTwoGridsSelected);
+            MergeVoxelsCommand = new RelayCommand(async _ => await MergeTwoVoxelsAsync(), _ => IsTwoVoxelsSelected);
+            RegeneratePlanetCommand = new RelayCommand(_ => RegenerateSelectedPlanet(), _ => IsPlanetSelected && SelectedDetail != null);
+            ReplaceCubesCommand = new RelayCommand(_ => ReplaceSelectedCubes(), _ => IsGridSelected && HasSelectedCube && !string.IsNullOrWhiteSpace(ReplaceToSubtype));
+            ApplyCubeColorCommand = new RelayCommand(_ => ApplySelectedCubeColor(), _ => IsGridSelected && HasSelectedCube);
+            AssignCubeOwnerCommand = new RelayCommand(_ => SetSelectedCubeOwner(SelectedPlayer?.IdentityId ?? 0), _ => IsGridSelected && HasSelectedCube);
+            AssignCubeBuiltByCommand = new RelayCommand(_ => AssignSelectedCubeBuiltBy(), _ => IsGridSelected && HasSelectedCube);
+            AddCubeInventoryCommand = new RelayCommand(_ => AddCubeInventory(), _ => IsGridSelected && HasSelectedCube);
+            RemoveCubeInventoryCommand = new RelayCommand(_ => RemoveCubeInventory(), _ => IsGridSelected && HasSelectedCube && SelectedInventoryItem != null);
 
             DeleteSelectedCubeCommand = new RelayCommand(_ => DeleteSelectedCube(), _ => IsGridSelected && HasSelectedCube);
             NeutralizeCubeOwnerCommand = new RelayCommand(_ => SetSelectedCubeOwner(0), _ => IsGridSelected && HasSelectedCube);
@@ -357,6 +415,10 @@ namespace SEToolbox.Studio.ViewModels
                 var progress = new Progress<string>(msg => StatusText = msg);
                 _allEntities = await _session.LoadWorldAsync(SelectedWorld, progress);
                 ApplyEntityFilter();
+                WorldPlayers.Clear();
+                foreach (var p in _session.GetWorldPlayers())
+                    WorldPlayers.Add(p);
+                SelectedPlayer = WorldPlayers.FirstOrDefault();
                 StatusText = $"Loaded '{SelectedWorld.Name}' — {_allEntities.Count:#,##0} entities.";
                 OnPropertyChanged(nameof(IsModified));
             }
@@ -411,13 +473,23 @@ namespace SEToolbox.Studio.ViewModels
             {
                 var inspectTask = _session.InspectGridAsync(entity.EntityId, ct);
                 var meshTask = _session.BuildGridMeshDataAsync(entity.EntityId, ct);
-                await Task.WhenAll(inspectTask, meshTask);
+                var constTask = _session.GetGridConstructionAsync(entity.EntityId, ct);
+                await Task.WhenAll(inspectTask, meshTask, constTask);
                 if (ct.IsCancellationRequested) return;
 
                 CurrentInspection = inspectTask.Result;
                 _allCubes = inspectTask.Result?.Cubes ?? new List<CubeSummary>();
                 ApplyCubeFilter();
                 RefreshCustomizerLists();
+
+                GridConstruction.Clear();
+                foreach (var c in constTask.Result.Components)
+                    GridConstruction.Add(c);
+                GridConstructionSummary = $"Total Blocks: {constTask.Result.TotalBlocks:#,##0} | Total PCU: {constTask.Result.TotalPcu:#,##0} | Damaged: {constTask.Result.DamagedBlocks:#,##0}";
+
+                AvailableCubeSubtypes.Clear();
+                foreach (var s in _session.GetAvailableCubeSubtypes(entity.Kind != EntityKind.SmallGrid))
+                    AvailableCubeSubtypes.Add(s);
 
                 var meshData = meshTask.Result;
                 var modelGroup = await Task.Run(() => BuildFrozenWpfModel(meshData), ct);
@@ -538,6 +610,8 @@ namespace SEToolbox.Studio.ViewModels
             _selectedEntities = items?.OfType<EntitySummary>().ToList() ?? new List<EntitySummary>();
             OnPropertyChanged(nameof(HasSelection));
             OnPropertyChanged(nameof(IsMultiSelected));
+            OnPropertyChanged(nameof(IsTwoGridsSelected));
+            OnPropertyChanged(nameof(IsTwoVoxelsSelected));
             OnPropertyChanged(nameof(IsSingleSelected));
             OnPropertyChanged(nameof(HasAnyGridSelected));
             OnPropertyChanged(nameof(MultiSelectSummaryText));
@@ -771,6 +845,108 @@ namespace SEToolbox.Studio.ViewModels
             {
                 StatusText = $"Saved CustomData on {SelectedCustomData.BlockName}.";
                 OnPropertyChanged(nameof(IsModified));
+            }
+        }
+
+        private void RefreshCubeInventory()
+        {
+            CubeInventory.Clear();
+            if (SelectedEntity == null || SelectedCube == null) return;
+            foreach (var item in _session.GetCubeInventory(SelectedEntity.EntityId, SelectedCube.MinX, SelectedCube.MinY, SelectedCube.MinZ, SelectedCube.SubtypeName))
+                CubeInventory.Add(item);
+        }
+
+        private void AddCubeInventory()
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            if (_session.AddCubeInventoryItem(SelectedEntity.EntityId, SelectedCube.MinX, SelectedCube.MinY, SelectedCube.MinZ, SelectedCube.SubtypeName, NewInvCategory, NewInvSubtype, NewInvAmount))
+            {
+                RefreshCubeInventory();
+                StatusText = $"Added {NewInvSubtype} x{NewInvAmount} to {SelectedCube.FriendlyName}.";
+                OnPropertyChanged(nameof(IsModified));
+            }
+            else
+            {
+                StatusText = $"{SelectedCube.FriendlyName} does not have an inventory component.";
+            }
+        }
+
+        private void RemoveCubeInventory()
+        {
+            if (SelectedEntity == null || SelectedCube == null || SelectedInventoryItem == null) return;
+            int idx = CubeInventory.IndexOf(SelectedInventoryItem);
+            if (_session.RemoveCubeInventoryItem(SelectedEntity.EntityId, SelectedCube.MinX, SelectedCube.MinY, SelectedCube.MinZ, SelectedCube.SubtypeName, idx))
+            {
+                RefreshCubeInventory();
+                StatusText = "Removed inventory item.";
+                OnPropertyChanged(nameof(IsModified));
+            }
+        }
+
+        private void ReplaceSelectedCubes()
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            int count = _session.ReplaceCubes(SelectedEntity.EntityId, SelectedCube.SubtypeName, ReplaceToSubtype);
+            if (count > 0)
+            {
+                RefreshAfterEdit($"Replaced {count:#,##0} '{SelectedCube.SubtypeName}' -> '{ReplaceToSubtype}'.");
+                _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+            }
+        }
+
+        private void ApplySelectedCubeColor()
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            if (_session.SetCubeColor(SelectedEntity.EntityId, SelectedCube.MinX, SelectedCube.MinY, SelectedCube.MinZ, SelectedCube.SubtypeName, CubeColorR, CubeColorG, CubeColorB))
+            {
+                StatusText = $"Colored {SelectedCube.FriendlyName} RGB({CubeColorR},{CubeColorG},{CubeColorB}).";
+                OnPropertyChanged(nameof(IsModified));
+            }
+        }
+
+        private void AssignSelectedCubeBuiltBy()
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            long id = SelectedPlayer?.IdentityId ?? 0;
+            if (_session.SetCubeBuiltBy(SelectedEntity.EntityId, SelectedCube.MinX, SelectedCube.MinY, SelectedCube.MinZ, SelectedCube.SubtypeName, id))
+            {
+                StatusText = $"Set BuiltBy on {SelectedCube.FriendlyName} to {id}.";
+                OnPropertyChanged(nameof(IsModified));
+            }
+        }
+
+        private void RegenerateSelectedPlanet()
+        {
+            if (SelectedDetail == null) return;
+            if (_session.RegeneratePlanet(SelectedDetail.EntityId, SelectedDetail.PlanetSeed, SelectedDetail.PlanetRadius))
+                RefreshAfterEdit($"Marked planet '{SelectedDetail.DisplayName}' for regeneration (Seed {SelectedDetail.PlanetSeed}, Radius {SelectedDetail.PlanetRadius:N0} m).");
+        }
+
+        private void MergeTwoGrids()
+        {
+            if (_selectedEntities.Count != 2) return;
+            if (_session.MergeGrids(_selectedEntities[0].EntityId, _selectedEntities[1].EntityId))
+                RefreshAfterEdit($"Merged '{_selectedEntities[1].DisplayName}' into '{_selectedEntities[0].DisplayName}'.");
+            else
+                StatusText = "Cannot merge grids (both must be the same grid size: Large or Small).";
+        }
+
+        private async Task MergeTwoVoxelsAsync()
+        {
+            if (_selectedEntities.Count != 2) return;
+            IsBusy = true;
+            try
+            {
+                string mergedName = await _session.MergeVoxelsAsync(_selectedEntities[0].EntityId, _selectedEntities[1].EntityId);
+                RefreshAfterEdit($"Merged asteroids into '{mergedName}'.");
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"Voxel merge failed: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
             }
         }
 

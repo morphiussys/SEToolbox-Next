@@ -64,6 +64,10 @@ namespace SEToolbox.Studio
                         StudioTabs.SelectedIndex = 3;
                         e.Handled = true;
                         break;
+                    case Key.D5:
+                        StudioTabs.SelectedIndex = 4;
+                        e.Handled = true;
+                        break;
                     case Key.B:
                         OpenBlueprints();
                         e.Handled = true;
@@ -159,6 +163,7 @@ namespace SEToolbox.Studio
                 new StudioPaletteCommand { Category = "View", Name = "Cubes Tab", Shortcut = "Ctrl+2", DirectAction = () => StudioTabs.SelectedIndex = 1 },
                 new StudioPaletteCommand { Category = "View", Name = "3D Preview Tab", Shortcut = "Ctrl+3", DirectAction = () => StudioTabs.SelectedIndex = 2 },
                 new StudioPaletteCommand { Category = "View", Name = "Customizer Tab", Shortcut = "Ctrl+4", DirectAction = () => StudioTabs.SelectedIndex = 3 },
+                new StudioPaletteCommand { Category = "View", Name = "Construction Tab", Shortcut = "Ctrl+5", DirectAction = () => StudioTabs.SelectedIndex = 4 },
 
                 new StudioPaletteCommand { Category = "Filter", Name = "Show All Entities", Command = _viewModel.SetKindFilterCommand, Parameter = "All" },
                 new StudioPaletteCommand { Category = "Filter", Name = "Show Grids Only", Command = _viewModel.SetKindFilterCommand, Parameter = "Grids" },
@@ -182,6 +187,13 @@ namespace SEToolbox.Studio
                 new StudioPaletteCommand { Category = "Grid", Name = "Enable Inertia Tensor", Command = _viewModel.EnableInertiaTensorCommand },
                 new StudioPaletteCommand { Category = "Grid", Name = "Select Joined Grids (Mechanical)", Command = _viewModel.SelectJoinedMechanicalCommand },
                 new StudioPaletteCommand { Category = "Grid", Name = "Select Joined Grids (All / Connectors)", Command = _viewModel.SelectJoinedAllCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Rotate Grid +90° Pitch (X)", Command = _viewModel.RotatePitchCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Rotate Grid +90° Yaw (Y)", Command = _viewModel.RotateYawCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Rotate Grid +90° Roll (Z)", Command = _viewModel.RotateRollCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Mirror Grid X", Command = _viewModel.MirrorGridXCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Merge 2 Selected Grids", Command = _viewModel.MergeGridsCommand },
+                new StudioPaletteCommand { Category = "Voxel", Name = "Merge 2 Selected Asteroids", Command = _viewModel.MergeVoxelsCommand },
+                new StudioPaletteCommand { Category = "Planet", Name = "Regenerate Selected Planet", Command = _viewModel.RegeneratePlanetCommand },
                 new StudioPaletteCommand { Category = "Grid", Name = "Apply Armor Skin", Command = _viewModel.ApplySkinCommand },
 
                 new StudioPaletteCommand { Category = "Cube", Name = "Delete Selected Cube", Command = _viewModel.DeleteSelectedCubeCommand },

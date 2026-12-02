@@ -1312,5 +1312,355 @@ namespace SEToolbox.Core.Kernel
             IsModified = true;
             return voxel.StorageName;
         }
+
+        public Task<int> GenerateAsteroidFieldAsync(int count, double minRadius, double maxRadius, double minDist, double maxDist, CancellationToken ct = default)
+        {
+            if (!IsWorldLoaded) throw new InvalidOperationException("Load a world first.");
+            return Task.Run(() =>
+            {
+                count = Math.Max(1, Math.Min(50, count));
+                var rng = new Random();
+                var created = new List<MyObjectBuilder_VoxelMap>(count);
+                for (int i = 0; i < count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    double r = minRadius + rng.NextDouble() * Math.Max(1, maxRadius - minRadius);
+                    double d = minDist + rng.NextDouble() * Math.Max(10, maxDist - minDist);
+                    double theta = rng.NextDouble() * Math.PI * 2;
+                    double phi = Math.Acos(2 * rng.NextDouble() - 1);
+                    var offset = new Vector3D(
+                        d * Math.Sin(phi) * Math.Cos(theta),
+                        d * Math.Sin(phi) * Math.Sin(theta),
+                        d * Math.Cos(phi));
+                    var vm = SeVoxelTools.CreateProceduralAsteroid(
+                        ActiveWorld.DirectoryPath,
+                        $"AsteroidField_{i + 1}",
+                        r,
+                        rng.Next(),
+                        PlayerPosition + offset);
+                    created.Add(vm);
+                }
+
+                _undoManager.Execute(new DelegateUndoAction(
+                    $"Generate {created.Count} asteroid(s)",
+                    () => { foreach (var v in created) _sector.SectorObjects.Add(v); },
+                    () => { foreach (var v in created) _sector.SectorObjects.Remove(v); }));
+                IsModified = true;
+                return created.Count;
+            }, ct);
+        }
+
+        public Task<string> Import3DModelAsVoxelAsync(string modelPath, int maxDimension, CancellationToken ct = default)
+        {
+            if (!IsWorldLoaded) throw new InvalidOperationException("Load a world first.");
+            return Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var cells = SeImporters.VoxelizeModelToCells(modelPath, maxDimension);
+                var vm = SeVoxelTools.CreateVoxelFromCells(
+                    ActiveWorld.DirectoryPath,
+                    Path.GetFileNameWithoutExtension(modelPath),
+                    cells,
+                    maxDimension,
+                    PlayerPosition + new Vector3D(0, 0, -120));
+
+                _undoManager.Execute(new DelegateUndoAction(
+                    $"Import 3D asteroid {vm.StorageName}",
+                    () => _sector.SectorObjects.Add(vm),
+                    () => _sector.SectorObjects.Remove(vm)));
+                IsModified = true;
+                return vm.StorageName;
+            }, ct);
+        }
+
+        public Task<string> MergeVoxelsAsync(long voxelId1, long voxelId2, CancellationToken ct = default)
+        {
+            if (!IsWorldLoaded) throw new InvalidOperationException("Load a world first.");
+            return Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var v1 = FindEntity(voxelId1) as MyObjectBuilder_VoxelMap;
+                var v2 = FindEntity(voxelId2) as MyObjectBuilder_VoxelMap;
+                if (v1 == null || v2 == null)
+                    throw new InvalidOperationException("Select 2 Voxel/Asteroid entities to merge.");
+
+                var merged = SeVoxelTools.MergeTwoVoxels(ActiveWorld.DirectoryPath, v1, v2);
+                _undoManager.Execute(new DelegateUndoAction(
+                    $"Merge voxels -> {merged.StorageName}",
+                    () => _sector.SectorObjects.Add(merged),
+                    () => _sector.SectorObjects.Remove(merged)));
+                IsModified = true;
+                return merged.StorageName;
+            }, ct);
+        }
+
+        public bool RegeneratePlanet(long planetId, int seed, float radius)
+        {
+            var planet = FindEntity(planetId) as MyObjectBuilder_Planet;
+            if (planet == null) return false;
+
+            planet.Seed = seed;
+            planet.Radius = radius;
+            planet.MinimumSurfaceRadius = radius * 0.97f;
+            planet.MaximumHillRadius = radius * 1.05f;
+
+            if (!string.IsNullOrEmpty(ActiveWorld?.DirectoryPath) && !string.IsNullOrEmpty(planet.StorageName))
+            {
+                var vx2 = Path.Combine(ActiveWorld.DirectoryPath, planet.StorageName + ".vx2");
+                if (File.Exists(vx2))
+                {
+                    try { File.Delete(vx2); } catch { }
+                }
+            }
+            IsModified = true;
+            return true;
+        }
+
+        // --- Advanced Grid, Cube, Inventory & Construction ---
+
+        public List<PlayerIdentitySummary> GetWorldPlayers()
+        {
+            var list = new List<PlayerIdentitySummary>
+            {
+                new PlayerIdentitySummary { IdentityId = 0, DisplayName = "Neutral / Nobody" }
+            };
+            if (_checkpoint?.Identities != null)
+            {
+                foreach (var id in _checkpoint.Identities)
+                {
+                    if (id.IdentityId != 0)
+                    {
+                        list.Add(new PlayerIdentitySummary
+                        {
+                            IdentityId = id.IdentityId,
+                            DisplayName = string.IsNullOrWhiteSpace(id.DisplayName) ? $"Player {id.IdentityId}" : id.DisplayName
+                        });
+                    }
+                }
+            }
+            return list;
+        }
+
+        public List<string> GetAvailableCubeSubtypes(bool largeGrid)
+        {
+            SeKernelHost.LoadDefinitions();
+            var size = largeGrid ? MyCubeSize.Large : MyCubeSize.Small;
+            return SpaceEngineersCore.Resources.CubeBlockDefinitions
+                .Where(d => d.CubeSize == size && !string.IsNullOrWhiteSpace(d.Id.SubtypeName))
+                .Select(d => d.Id.SubtypeName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(s => s)
+                .ToList();
+        }
+
+        public int ReplaceCubes(long gridId, string fromSubtype, string toSubtype)
+        {
+            var grid = FindGrid(gridId);
+            if (grid?.CubeBlocks == null || string.IsNullOrWhiteSpace(fromSubtype) || string.IsNullOrWhiteSpace(toSubtype))
+                return 0;
+
+            int count = 0;
+            foreach (var b in grid.CubeBlocks)
+            {
+                if (string.Equals(b.SubtypeName, fromSubtype, StringComparison.OrdinalIgnoreCase))
+                {
+                    b.SubtypeName = toSubtype.Trim();
+                    count++;
+                }
+            }
+            if (count > 0) IsModified = true;
+            return count;
+        }
+
+        public bool SetCubeColor(long gridId, int minX, int minY, int minZ, string subtypeName, byte r, byte g, byte b)
+        {
+            var grid = FindGrid(gridId);
+            var target = grid?.CubeBlocks?.FirstOrDefault(c => c.Min.X == minX && c.Min.Y == minY && c.Min.Z == minZ && c.SubtypeName == subtypeName);
+            if (target == null) return false;
+
+            target.ColorMaskHSV = SeImporters.RgbBytesToSeHsv(r, g, b);
+            IsModified = true;
+            return true;
+        }
+
+        public bool SetCubeBuiltBy(long gridId, int minX, int minY, int minZ, string subtypeName, long builtById)
+        {
+            var grid = FindGrid(gridId);
+            var target = grid?.CubeBlocks?.FirstOrDefault(c => c.Min.X == minX && c.Min.Y == minY && c.Min.Z == minZ && c.SubtypeName == subtypeName);
+            if (target == null) return false;
+
+            target.BuiltBy = builtById;
+            IsModified = true;
+            return true;
+        }
+
+        public bool RotateGrid90(long gridId, int axis)
+        {
+            var grid = FindGrid(gridId);
+            if (grid?.PositionAndOrientation == null) return false;
+
+            var po = grid.PositionAndOrientation.Value;
+            Vector3 fwd = po.Forward;
+            Vector3 up = po.Up;
+            Quaternion q = axis == 0
+                ? Quaternion.CreateFromAxisAngle(Vector3.Right, MathHelper.PiOver2)
+                : (axis == 1
+                    ? Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2)
+                    : Quaternion.CreateFromAxisAngle(Vector3.Forward, MathHelper.PiOver2));
+
+            po.Forward = Vector3.Transform(fwd, q);
+            po.Up = Vector3.Transform(up, q);
+            grid.PositionAndOrientation = po;
+            IsModified = true;
+            return true;
+        }
+
+        public int MirrorGridX(long gridId)
+        {
+            var grid = FindGrid(gridId);
+            if (grid?.CubeBlocks == null) return 0;
+
+            foreach (var b in grid.CubeBlocks)
+            {
+                var m = b.Min;
+                m.X = -m.X;
+                b.Min = m;
+            }
+            IsModified = true;
+            return grid.CubeBlocks.Count;
+        }
+
+        public bool MergeGrids(long gridId1, long gridId2)
+        {
+            var g1 = FindGrid(gridId1);
+            var g2 = FindGrid(gridId2);
+            if (g1 == null || g2 == null || g1.EntityId == g2.EntityId || g1.GridSizeEnum != g2.GridSizeEnum)
+                return false;
+
+            if (g2.CubeBlocks != null)
+            {
+                if (g1.CubeBlocks == null) g1.CubeBlocks = new List<MyObjectBuilder_CubeBlock>();
+                g1.CubeBlocks.AddRange(g2.CubeBlocks);
+            }
+            _sector.SectorObjects.Remove(g2);
+            IsModified = true;
+            return true;
+        }
+
+        public List<InventoryItemSummary> GetCubeInventory(long gridId, int minX, int minY, int minZ, string subtypeName)
+        {
+            var list = new List<InventoryItemSummary>();
+            var grid = FindGrid(gridId);
+            var target = grid?.CubeBlocks?.FirstOrDefault(c => c.Min.X == minX && c.Min.Y == minY && c.Min.Z == minZ && c.SubtypeName == subtypeName);
+            var inv = GetBlockInventory(target);
+            if (inv?.Items != null)
+            {
+                foreach (var item in inv.Items)
+                {
+                    list.Add(new InventoryItemSummary
+                    {
+                        TypeId = item.PhysicalContent?.TypeId.ToString() ?? string.Empty,
+                        SubtypeName = item.PhysicalContent?.SubtypeName ?? string.Empty,
+                        Amount = (decimal)item.Amount
+                    });
+                }
+            }
+            return list;
+        }
+
+        public bool AddCubeInventoryItem(long gridId, int minX, int minY, int minZ, string subtypeName, string itemCategory, string itemSubtype, decimal amount)
+        {
+            var grid = FindGrid(gridId);
+            var target = grid?.CubeBlocks?.FirstOrDefault(c => c.Min.X == minX && c.Min.Y == minY && c.Min.Z == minZ && c.SubtypeName == subtypeName);
+            var inv = GetBlockInventory(target);
+            if (inv == null || string.IsNullOrWhiteSpace(itemSubtype)) return false;
+
+            if (inv.Items == null) inv.Items = new List<MyObjectBuilder_InventoryItem>();
+            MyObjectBuilder_PhysicalObject content = itemCategory == "Ore"
+                ? (MyObjectBuilder_PhysicalObject)new MyObjectBuilder_Ore { SubtypeName = itemSubtype.Trim() }
+                : (itemCategory == "Ingot"
+                    ? (MyObjectBuilder_PhysicalObject)new MyObjectBuilder_Ingot { SubtypeName = itemSubtype.Trim() }
+                    : new MyObjectBuilder_Component { SubtypeName = itemSubtype.Trim() });
+
+            uint nextId = inv.Items.Count > 0 ? inv.Items.Max(i => i.ItemId) + 1 : 0;
+            inv.Items.Add(new MyObjectBuilder_InventoryItem
+            {
+                ItemId = nextId,
+                Amount = (VRage.MyFixedPoint)Math.Max(1m, amount),
+                PhysicalContent = content
+            });
+            IsModified = true;
+            return true;
+        }
+
+        public bool RemoveCubeInventoryItem(long gridId, int minX, int minY, int minZ, string subtypeName, int index)
+        {
+            var grid = FindGrid(gridId);
+            var target = grid?.CubeBlocks?.FirstOrDefault(c => c.Min.X == minX && c.Min.Y == minY && c.Min.Z == minZ && c.SubtypeName == subtypeName);
+            var inv = GetBlockInventory(target);
+            if (inv?.Items == null || index < 0 || index >= inv.Items.Count) return false;
+
+            inv.Items.RemoveAt(index);
+            IsModified = true;
+            return true;
+        }
+
+        private static MyObjectBuilder_Inventory GetBlockInventory(MyObjectBuilder_CubeBlock block)
+        {
+            if (block == null) return null;
+            if (block.ComponentContainer?.Components != null)
+            {
+                foreach (var comp in block.ComponentContainer.Components)
+                {
+                    if (comp.Component is MyObjectBuilder_Inventory inv)
+                        return inv;
+                }
+            }
+            return null;
+        }
+
+        public Task<WorldResourceSummary> GetGridConstructionAsync(long gridId, CancellationToken ct = default)
+        {
+            return Task.Run(() =>
+            {
+                var summary = new WorldResourceSummary();
+                var grid = FindGrid(gridId);
+                if (grid?.CubeBlocks == null) return summary;
+
+                SeKernelHost.LoadDefinitions();
+                summary.GridCount = 1;
+                var dict = new Dictionary<string, WorldComponentSummary>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var b in grid.CubeBlocks)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    summary.TotalBlocks++;
+                    if (b.IntegrityPercent < 0.9999f) summary.DamagedBlocks++;
+
+                    var def = SpaceEngineersApi.GetCubeDefinition(b.TypeId, grid.GridSizeEnum, b.SubtypeName);
+                    int pcu = def?.PCU ?? 1;
+                    float mass = def?.Mass ?? 0f;
+                    summary.TotalPcu += pcu;
+
+                    string key = $"{b.TypeId}:{b.SubtypeName}";
+                    if (!dict.TryGetValue(key, out var item))
+                    {
+                        item = new WorldComponentSummary
+                        {
+                            TypeId = b.TypeId.ToString(),
+                            SubtypeName = b.SubtypeName ?? b.TypeId.ToString(),
+                            FriendlyName = def?.DisplayNameText ?? b.SubtypeName ?? b.TypeId.ToString()
+                        };
+                        dict[key] = item;
+                    }
+                    item.Count++;
+                    item.TotalPcu += pcu;
+                    item.TotalMassKg += mass;
+                }
+
+                summary.Components.AddRange(dict.Values.OrderByDescending(c => c.Count));
+                return summary;
+            }, ct);
+        }
     }
 }

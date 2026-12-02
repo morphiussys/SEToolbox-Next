@@ -127,9 +127,40 @@
                         <CheckBox x:Name="ModelHeavyArmorChk" Content="Heavy Armor" IsChecked="False" Foreground="#E8EDF5" />
                     </StackPanel>
                     <WrapPanel Orientation="Horizontal">
-                        <ui:Button Content="Import 3D Model (.obj / .stl)..." Icon="{ui:SymbolIcon Cube24}" Click="Import3DModel_Click" Appearance="Primary" Margin="0,0,8,8" />
+                        <ui:Button Content="Import 3D Model as Grid (.obj / .stl)..." Icon="{ui:SymbolIcon Cube24}" Click="Import3DModel_Click" Appearance="Primary" Margin="0,0,8,8" />
+                        <ui:Button Content="Import 3D Model as Asteroid (.vx2)..." Icon="{ui:SymbolIcon Globe24}" Click="Import3DAsteroid_Click" Appearance="Secondary" Margin="0,0,8,8" />
                         <ui:Button Content="Import Voxel (.vx2)..." Icon="{ui:SymbolIcon Globe24}" Click="ImportVoxel_Click" Appearance="Secondary" Margin="0,0,8,8" />
                     </WrapPanel>
+                </StackPanel>
+            </TabItem>
+
+            <!-- Tab 6: Generate Asteroid Field -->
+            <TabItem Header="Asteroid Field">
+                <StackPanel Margin="12" MaxWidth="460" HorizontalAlignment="Left">
+                    <TextBlock Text="Generate a procedural field of .vx2 asteroids around the player."
+                               Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Count" Foreground="#9CA3AF" FontSize="11" Margin="0,0,0,3" />
+                            <ui:TextBox x:Name="FieldCountBox" Text="5" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Min/Max Radius (m)" Foreground="#9CA3AF" FontSize="11" Margin="0,0,0,3" />
+                            <ui:TextBox x:Name="FieldRadiusBox" Text="18" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Distance (m)" Foreground="#9CA3AF" FontSize="11" Margin="0,0,0,3" />
+                            <ui:TextBox x:Name="FieldDistBox" Text="350" />
+                        </StackPanel>
+                    </Grid>
+                    <ui:Button Content="Generate Asteroid Field" Icon="{ui:SymbolIcon Add24}" Click="GenerateField_Click" Appearance="Primary" HorizontalAlignment="Left" />
                 </StackPanel>
             </TabItem>
         </TabControl>

@@ -176,4 +176,11 @@ namespace SEToolbox.Core.Kernel
         public int DamagedBlocks { get; set; }
         public List<WorldComponentSummary> Components { get; } = new List<WorldComponentSummary>();
     }
+
+    public sealed class PlayerIdentitySummary
+    {
+        public long IdentityId { get; set; }
+        public string DisplayName { get; set; }
+        public override string ToString() => $"{DisplayName} ({IdentityId})";
+    }
 }

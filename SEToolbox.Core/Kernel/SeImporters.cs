@@ -76,6 +76,26 @@ namespace SEToolbox.Core.Kernel
             bool heavyArmor,
             Vector3D position)
         {
+            var cells = VoxelizeModelToCells(modelPath, maxDimension);
+            string subtype = GetArmorSubtype(largeGrid, heavyArmor);
+            var blocks = new List<MyObjectBuilder_CubeBlock>(cells.Count);
+            foreach (var cell in cells)
+            {
+                blocks.Add(new MyObjectBuilder_CubeBlock
+                {
+                    SubtypeName = subtype,
+                    Min = cell,
+                    ColorMaskHSV = new SerializableVector3(0f, -0.8f, 0.2f),
+                    BuildPercent = 1f,
+                    IntegrityPercent = 1f
+                });
+            }
+
+            return CreateGrid(Path.GetFileNameWithoutExtension(modelPath), largeGrid, position, blocks);
+        }
+
+        public static HashSet<Vector3I> VoxelizeModelToCells(string modelPath, int maxDimension)
+        {
             if (string.IsNullOrWhiteSpace(modelPath) || !File.Exists(modelPath))
                 throw new FileNotFoundException("3D model file not found.", modelPath);
 
@@ -133,22 +153,10 @@ namespace SEToolbox.Core.Kernel
                 }
             }
 
-            string subtype = GetArmorSubtype(largeGrid, heavyArmor);
-            var blocks = new List<MyObjectBuilder_CubeBlock>(cells.Count);
-            foreach (var cell in cells)
-            {
-                blocks.Add(new MyObjectBuilder_CubeBlock
-                {
-                    SubtypeName = subtype,
-                    Min = cell,
-                    ColorMaskHSV = new SerializableVector3(0f, -0.8f, 0.2f),
-                    BuildPercent = 1f,
-                    IntegrityPercent = 1f
-                });
-            }
-
-            return CreateGrid(Path.GetFileNameWithoutExtension(modelPath), largeGrid, position, blocks);
+            return cells;
         }
+
+        public static SerializableVector3 RgbBytesToSeHsv(byte r, byte g, byte b) => RgbToSeHsv(r, g, b);
 
         public static MyObjectBuilder_VoxelMap ImportVoxelFile(string vx2Path, string worldDirectory, Vector3D position)
         {

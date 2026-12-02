@@ -200,5 +200,43 @@ namespace SEToolbox.Studio
                 StatusText.Text = $"Voxel import failed: {ex.Message}";
             }
         }
+
+        private async void Import3DAsteroid_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dlg = new OpenFileDialog { Filter = "3D Models (*.obj;*.stl)|*.obj;*.stl" };
+                if (dlg.ShowDialog() != true) return;
+
+                if (!int.TryParse(ModelMaxSizeBox.Text, out int maxDim)) maxDim = 32;
+                StatusText.Text = "Converting 3D model to .vx2 asteroid...";
+                string storageName = await _vm.Session.Import3DModelAsVoxelAsync(dlg.FileName, maxDim);
+                _vm.NotifyWorldMutated($"Imported 3D asteroid '{storageName}'.");
+                StatusText.Text = $"Imported 3D asteroid '{storageName}'.";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"3D asteroid import failed: {ex.Message}";
+            }
+        }
+
+        private async void GenerateField_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (!int.TryParse(FieldCountBox.Text, out int count)) count = 5;
+                if (!double.TryParse(FieldRadiusBox.Text, out double radius)) radius = 18;
+                if (!double.TryParse(FieldDistBox.Text, out double dist)) dist = 350;
+
+                StatusText.Text = $"Generating {count} procedural asteroid(s)...";
+                int created = await _vm.Session.GenerateAsteroidFieldAsync(count, Math.Max(8, radius * 0.7), radius * 1.3, Math.Max(100, dist * 0.6), dist * 1.4);
+                _vm.NotifyWorldMutated($"Generated {created} procedural asteroid(s).");
+                StatusText.Text = $"Generated {created} procedural asteroid(s).";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Asteroid field generation failed: {ex.Message}";
+            }
+        }
     }
 }

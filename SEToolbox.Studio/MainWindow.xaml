@@ -161,10 +161,14 @@
                                                 <ui:Button Grid.Column="6" Content="Group Move" Command="{Binding GroupMoveCommand}" Appearance="Primary" VerticalAlignment="Bottom" />
                                             </Grid>
                                             <WrapPanel Orientation="Horizontal">
-                                                <ui:Button Content="Repair All Grids" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,0,6,0" />
-                                                <ui:Button Content="Stop All Grids" Command="{Binding StopGridCommand}" Appearance="Secondary" Margin="0,0,6,0" />
-                                                <ui:Button Content="Copy All GPS" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,0,6,0" />
-                                                <ui:Button Content="Delete All" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" />
+                                                <ui:Button Content="Repair All Grids" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Stop All Grids" Command="{Binding StopGridCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Merge 2 Grids" Command="{Binding MergeGridsCommand}" Appearance="Primary" Margin="0,0,6,6"
+                                                           Visibility="{Binding IsTwoGridsSelected, Converter={StaticResource BoolToVis}}" />
+                                                <ui:Button Content="Merge 2 Asteroids" Command="{Binding MergeVoxelsCommand}" Appearance="Primary" Margin="0,0,6,6"
+                                                           Visibility="{Binding IsTwoVoxelsSelected, Converter={StaticResource BoolToVis}}" />
+                                                <ui:Button Content="Copy All GPS" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Delete All" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" Margin="0,0,6,6" />
                                             </WrapPanel>
                                         </StackPanel>
                                     </Border>
@@ -247,6 +251,10 @@
                                                 <ui:Button Content="Snap Planet (+150m)" Command="{Binding SnapToPlanetCommand}" Appearance="Secondary" Margin="0,0,6,6" />
                                                 <ui:Button Content="Select Joined (Mech)" Command="{Binding SelectJoinedMechanicalCommand}" Appearance="Secondary" Margin="0,0,6,6" />
                                                 <ui:Button Content="Select Joined (All)" Command="{Binding SelectJoinedAllCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Rotate X 90°" Command="{Binding RotatePitchCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Rotate Y 90°" Command="{Binding RotateYawCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Rotate Z 90°" Command="{Binding RotateRollCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Mirror X" Command="{Binding MirrorGridXCommand}" Appearance="Secondary" Margin="0,0,6,6" />
                                             </WrapPanel>
                                         </StackPanel>
                                     </Border>
@@ -286,7 +294,10 @@
                                                     <TextBlock Text="Seed" Foreground="#9CA3AF" FontSize="11" Margin="0,0,0,3" />
                                                     <ui:TextBox Text="{Binding SelectedDetail.PlanetSeed, UpdateSourceTrigger=PropertyChanged}" />
                                                 </StackPanel>
-                                                <ui:Button Grid.Column="4" Content="Apply Planet" Command="{Binding ApplyPlanetCommand}" Appearance="Primary" VerticalAlignment="Bottom" />
+                                                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                                    <ui:Button Content="Apply Planet" Command="{Binding ApplyPlanetCommand}" Appearance="Primary" Margin="0,0,6,0" />
+                                                    <ui:Button Content="Regenerate Planet" Command="{Binding RegeneratePlanetCommand}" Appearance="Secondary" ToolTip="Update Seed/Radius and clear cached .vx2 so SE regenerates terrain &amp; ores" />
+                                                </StackPanel>
                                             </Grid>
                                         </StackPanel>
                                     </Border>
@@ -376,15 +387,29 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <ui:TextBox Grid.Row="0" PlaceholderText="Filter cubes..." Text="{Binding CubeFilter, UpdateSourceTrigger=PropertyChanged}" ClearButtonEnabled="True" Margin="0,0,0,8" />
-                                <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8"
-                                           Visibility="{Binding HasSelectedCube, Converter={StaticResource BoolToVis}}">
-                                    <ui:Button Content="Delete Cube" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteSelectedCubeCommand}" Appearance="Secondary" Margin="0,0,6,0" />
-                                    <ui:Button Content="Neutralize Owner" Icon="{ui:SymbolIcon Person24}" Command="{Binding NeutralizeCubeOwnerCommand}" Appearance="Secondary" Margin="0,0,6,0" />
-                                    <ui:Button Content="100% Build" Command="{Binding CompleteCubeBuildCommand}" Appearance="Secondary" Margin="0,0,6,0" />
-                                    <ui:Button Content="0% Framework" Command="{Binding SkeletonCubeBuildCommand}" Appearance="Secondary" />
-                                </WrapPanel>
+                                <StackPanel Grid.Row="1" Margin="0,0,0,8"
+                                            Visibility="{Binding HasSelectedCube, Converter={StaticResource BoolToVis}}">
+                                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <ui:Button Content="Delete" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteSelectedCubeCommand}" Appearance="Secondary" Margin="0,0,6,0" />
+                                        <ui:Button Content="100% Build" Command="{Binding CompleteCubeBuildCommand}" Appearance="Secondary" Margin="0,0,6,0" />
+                                        <ui:Button Content="0% Frame" Command="{Binding SkeletonCubeBuildCommand}" Appearance="Secondary" Margin="0,0,10,0" />
+                                        <ComboBox ItemsSource="{Binding WorldPlayers}" SelectedItem="{Binding SelectedPlayer}" Width="165" Margin="0,0,4,0" />
+                                        <ui:Button Content="Set Owner" Command="{Binding AssignCubeOwnerCommand}" Appearance="Secondary" Margin="0,0,4,0" />
+                                        <ui:Button Content="Set BuiltBy" Command="{Binding AssignCubeBuiltByCommand}" Appearance="Secondary" />
+                                    </WrapPanel>
+                                    <WrapPanel Orientation="Horizontal">
+                                        <TextBlock Text="RGB:" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <ui:TextBox Text="{Binding CubeColorR, UpdateSourceTrigger=PropertyChanged}" Width="46" Margin="0,0,3,0" />
+                                        <ui:TextBox Text="{Binding CubeColorG, UpdateSourceTrigger=PropertyChanged}" Width="46" Margin="0,0,3,0" />
+                                        <ui:TextBox Text="{Binding CubeColorB, UpdateSourceTrigger=PropertyChanged}" Width="46" Margin="0,0,4,0" />
+                                        <ui:Button Content="Color" Command="{Binding ApplyCubeColorCommand}" Appearance="Secondary" Margin="0,0,10,0" />
+                                        <ComboBox ItemsSource="{Binding AvailableCubeSubtypes}" Text="{Binding ReplaceToSubtype, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" Width="210" Margin="0,0,4,0" />
+                                        <ui:Button Content="Replace Matching" Command="{Binding ReplaceCubesCommand}" Appearance="Secondary" />
+                                    </WrapPanel>
+                                </StackPanel>
                                 <ListView Grid.Row="2" ItemsSource="{Binding FilteredCubes}" SelectedItem="{Binding SelectedCube}" Background="Transparent" BorderThickness="0"
                                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                                     <ListView.View>
@@ -396,6 +421,34 @@
                                         </GridView>
                                     </ListView.View>
                                 </ListView>
+
+                                <!-- Cube Inventory Editor -->
+                                <Border Grid.Row="3" Background="#12151C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,8,0,0"
+                                        Visibility="{Binding HasSelectedCube, Converter={StaticResource BoolToVis}}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="110" />
+                                        </Grid.RowDefinitions>
+                                        <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
+                                            <TextBlock Text="Cube Inventory" Foreground="#F59E0B" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <ui:TextBox Text="{Binding NewInvCategory, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Component/Ore/Ingot" Width="105" Margin="0,0,4,0" />
+                                            <ui:TextBox Text="{Binding NewInvSubtype, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Subtype" Width="120" Margin="0,0,4,0" />
+                                            <ui:TextBox Text="{Binding NewInvAmount, UpdateSourceTrigger=PropertyChanged}" Width="60" Margin="0,0,4,0" />
+                                            <ui:Button Content="Add Item" Command="{Binding AddCubeInventoryCommand}" Appearance="Secondary" Margin="0,0,4,0" />
+                                            <ui:Button Content="Remove Selected" Command="{Binding RemoveCubeInventoryCommand}" Appearance="Secondary" />
+                                        </WrapPanel>
+                                        <ListView Grid.Row="1" ItemsSource="{Binding CubeInventory}" SelectedItem="{Binding SelectedInventoryItem}">
+                                            <ListView.View>
+                                                <GridView>
+                                                    <GridViewColumn Header="Type" Width="170" DisplayMemberBinding="{Binding TypeId}" />
+                                                    <GridViewColumn Header="Item" Width="180" DisplayMemberBinding="{Binding SubtypeName}" />
+                                                    <GridViewColumn Header="Amount" Width="90" DisplayMemberBinding="{Binding Amount}" />
+                                                </GridView>
+                                            </ListView.View>
+                                        </ListView>
+                                    </Grid>
+                                </Border>
                             </Grid>
                         </TabItem>
 
@@ -475,6 +528,30 @@
                                     </ListView>
                                 </TabItem>
                             </TabControl>
+                        </TabItem>
+
+                        <TabItem Header="Construction (Ctrl+5)">
+                            <Grid Margin="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Border Grid.Row="0" Background="#12151C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding GridConstructionSummary}" Foreground="#F59E0B" FontWeight="SemiBold" />
+                                </Border>
+                                <ListView Grid.Row="1" ItemsSource="{Binding GridConstruction}"
+                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                                    <ListView.View>
+                                        <GridView>
+                                            <GridViewColumn Header="Block" Width="240" DisplayMemberBinding="{Binding FriendlyName}" />
+                                            <GridViewColumn Header="Subtype" Width="220" DisplayMemberBinding="{Binding SubtypeName}" />
+                                            <GridViewColumn Header="Count" Width="80" DisplayMemberBinding="{Binding Count, StringFormat='{}{0:#,##0}'}" />
+                                            <GridViewColumn Header="PCU" Width="85" DisplayMemberBinding="{Binding TotalPcu, StringFormat='{}{0:#,##0}'}" />
+                                            <GridViewColumn Header="Mass (kg)" Width="110" DisplayMemberBinding="{Binding TotalMassKg, StringFormat='{}{0:#,##0.0}'}" />
+                                        </GridView>
+                                    </ListView.View>
+                                </ListView>
+                            </Grid>
                         </TabItem>
                     </TabControl>
                 </Grid>
