@@ -5,11 +5,21 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <UseWPF>true</UseWPF>
     <LangVersion>latest</LangVersion>
+    <ApplicationIcon>..\SEToolbox\app.ico</ApplicationIcon>
     <Platforms>AnyCPU;x64</Platforms>
     <OutputPath>..\Bin\$(Platform)\$(Configuration)</OutputPath>
     <RootNamespace>SEToolbox.Studio</RootNamespace>
     <AssemblyName>SEToolbox.Studio</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\SEToolbox\app.ico">
+      <Link>app.ico</Link>
+    </Resource>
+    <Resource Include="..\SEToolbox\Resources\splash_next.jpg">
+      <Link>Resources\splash_next.jpg</Link>
+    </Resource>
+  </ItemGroup>
 
   <ImportGroup Label="PropertySheets">
     <Import Project="$(MSBuildThisFileDirectory)..\global.targets" Condition="exists('$(MSBuildThisFileDirectory)..\global.targets')" />
