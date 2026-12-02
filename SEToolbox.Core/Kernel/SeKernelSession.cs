@@ -105,6 +105,17 @@ namespace SEToolbox.Core.Kernel
                 if (!SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_Sector>(world.SectorPath, out var sector, out _, out var sectorError))
                     throw new InvalidOperationException($"Failed to load sector: {world.SectorPath}" + (string.IsNullOrEmpty(sectorError) ? string.Empty : $" ({sectorError})"));
 
+                if ((sector?.SectorObjects == null || sector.SectorObjects.Count == 0) &&
+                    world.SectorPath.EndsWith(".sbs", StringComparison.OrdinalIgnoreCase) &&
+                    File.Exists(world.SectorPath))
+                {
+                    if (SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_Sector>(world.SectorPath, out var xmlSector, out _, out _, specificExtension: true) &&
+                        xmlSector?.SectorObjects != null && xmlSector.SectorObjects.Count > 0)
+                    {
+                        sector = xmlSector;
+                    }
+                }
+
                 _checkpoint = cp;
                 _sector = sector;
                 ActiveWorld = world;

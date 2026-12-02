@@ -86,6 +86,14 @@ namespace SEToolbox.Core.Kernel
                 MyPlugins.Load();
 
                 MyGlobalTypeMetadata.Static.Init();
+
+                if (MySession.Static == null)
+                {
+                    var session = (MySession)FormatterServices.GetUninitializedObject(typeof(MySession));
+                    session.Settings = new MyObjectBuilder_SessionSettings { EnableVoxelDestruction = true };
+                    MySession.Static = session;
+                }
+
                 _initialized = true;
             }
         }
