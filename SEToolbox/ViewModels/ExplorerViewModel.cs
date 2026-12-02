@@ -188,6 +188,8 @@
 
         public ICommand RepairShipsCommand => new DelegateCommand(RepairShipsExecuted, RepairShipsCanExecute);
 
+        public ICommand AnalyzeDependenciesCommand => new DelegateCommand(AnalyzeDependenciesExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
@@ -1110,6 +1112,18 @@
             if (count > 0)
                 IsModified = true;
             return count;
+        }
+
+        public void AnalyzeDependenciesExecuted()
+        {
+            var grids = Selections.OfType<StructureCubeGridViewModel>().Any()
+                ? Selections.OfType<StructureCubeGridViewModel>().Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid).Where(g => g != null)
+                : Structures.OfType<StructureCubeGridViewModel>().Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid).Where(g => g != null);
+
+            var vm = new DependencyReportViewModel(this, grids);
+            _dialogService.ShowDialog<WindowDependencyReport>(this, vm);
+            if (vm.WasModified)
+                IsModified = true;
         }
 
         public bool GroupMoveCanExecute()

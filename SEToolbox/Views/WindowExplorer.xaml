@@ -201,6 +201,7 @@
                             <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=wrench}"/>
                         </MenuItem.Icon>
                     </MenuItem>
+                    <MenuItem Command="{Binding AnalyzeDependenciesCommand}" Header="Mod &amp; DLC Audit..." />
                     <MenuItem Header="{lex:Loc WnExplorerMnuSelectionResetSpeed}" Command="{Binding ResetVelocityCommand}" ToolTip="{lex:Loc WnExplorerMnuSelectionResetSpeedTooltip}">
                         <MenuItem.Icon>
                             <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=media_stop}" />

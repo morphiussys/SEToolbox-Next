@@ -1,8 +1,8 @@
-2026-11-29 11:42:12.173 INFO  [1] - Starting.
-2026-11-29 11:42:12.176 INFO  [1] - Loading settings.
-2026-11-29 11:42:12.191 DEBUG [1] - Showing splash screen.
-2026-11-29 11:42:12.431 INFO  [1] - Checking for updates.
-2026-11-29 11:42:12.705 DEBUG [1] - Configuring ServiceLocator.
-2026-11-29 11:42:12.706 DEBUG [1] - Initializing CoreToolbox.
-2026-11-29 11:42:13.688 INFO  [1] - Starting non-elevated updater process.
-2026-11-29 11:42:13.824 DEBUG [1] - Init returned false, closing early.
+2026-11-29 11:44:08.856 INFO  [1] - Starting.
+2026-11-29 11:44:08.858 INFO  [1] - Loading settings.
+2026-11-29 11:44:08.874 DEBUG [1] - Showing splash screen.
+2026-11-29 11:44:09.106 INFO  [1] - Checking for updates.
+2026-11-29 11:44:09.441 DEBUG [1] - Configuring ServiceLocator.
+2026-11-29 11:44:09.442 DEBUG [1] - Initializing CoreToolbox.
+2026-11-29 11:44:09.919 INFO  [1] - Starting non-elevated updater process.
+2026-11-29 11:44:10.067 DEBUG [1] - Init returned false, closing early.
