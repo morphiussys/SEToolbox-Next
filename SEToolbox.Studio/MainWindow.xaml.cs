@@ -58,6 +58,30 @@ namespace SEToolbox.Studio
                         OpenSettings();
                         e.Handled = true;
                         break;
+                    case Key.K:
+                        OpenCommandPalette();
+                        e.Handled = true;
+                        break;
+                    case Key.S:
+                        if (_viewModel.SaveWorldCommand.CanExecute(null))
+                            _viewModel.SaveWorldCommand.Execute(null);
+                        e.Handled = true;
+                        break;
+                    case Key.Z:
+                        if (_viewModel.UndoCommand.CanExecute(null))
+                            _viewModel.UndoCommand.Execute(null);
+                        e.Handled = true;
+                        break;
+                    case Key.Y:
+                        if (_viewModel.RedoCommand.CanExecute(null))
+                            _viewModel.RedoCommand.Execute(null);
+                        e.Handled = true;
+                        break;
+                    case Key.G:
+                        if (_viewModel.CopyGpsCommand.CanExecute(null))
+                            _viewModel.CopyGpsCommand.Execute(null);
+                        e.Handled = true;
+                        break;
                 }
             }
             else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.D)
@@ -95,6 +119,60 @@ namespace SEToolbox.Studio
         private void BrowseWorld_Click(object sender, RoutedEventArgs e) => BrowseWorld();
 
         private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettings();
+
+        private void CommandPaletteButton_Click(object sender, RoutedEventArgs e) => OpenCommandPalette();
+
+        private void OpenCommandPalette()
+        {
+            var commands = new System.Collections.Generic.List<StudioPaletteCommand>
+            {
+                new StudioPaletteCommand { Category = "World", Name = "Load Selected World", Command = _viewModel.LoadWorldCommand },
+                new StudioPaletteCommand { Category = "World", Name = "Browse World (Sandbox.sbc)...", Shortcut = "Ctrl+O", DirectAction = BrowseWorld },
+                new StudioPaletteCommand { Category = "World", Name = "Save World", Shortcut = "Ctrl+S", Command = _viewModel.SaveWorldCommand },
+                new StudioPaletteCommand { Category = "World", Name = "World Diagnostics & Cleanup...", Shortcut = "Ctrl+Shift+D", DirectAction = OpenDiagnostics },
+                new StudioPaletteCommand { Category = "Edit", Name = "Undo", Shortcut = "Ctrl+Z", Command = _viewModel.UndoCommand },
+                new StudioPaletteCommand { Category = "Edit", Name = "Redo", Shortcut = "Ctrl+Y", Command = _viewModel.RedoCommand },
+                new StudioPaletteCommand { Category = "Library", Name = "Blueprint Library Browser...", Shortcut = "Ctrl+B", DirectAction = OpenBlueprints },
+                new StudioPaletteCommand { Category = "Tools", Name = "Import / Export / Create...", Shortcut = "Ctrl+Shift+E", DirectAction = OpenImportExport },
+                new StudioPaletteCommand { Category = "Options", Name = "Studio Settings...", Shortcut = "Ctrl+,", DirectAction = OpenSettings },
+
+                new StudioPaletteCommand { Category = "View", Name = "Focus Entity Search", Shortcut = "Ctrl+F", DirectAction = () => { EntitySearchBox.Focus(); EntitySearchBox.SelectAll(); } },
+                new StudioPaletteCommand { Category = "View", Name = "Overview Tab", Shortcut = "Ctrl+1", DirectAction = () => StudioTabs.SelectedIndex = 0 },
+                new StudioPaletteCommand { Category = "View", Name = "Cubes Tab", Shortcut = "Ctrl+2", DirectAction = () => StudioTabs.SelectedIndex = 1 },
+                new StudioPaletteCommand { Category = "View", Name = "3D Preview Tab", Shortcut = "Ctrl+3", DirectAction = () => StudioTabs.SelectedIndex = 2 },
+                new StudioPaletteCommand { Category = "View", Name = "Customizer Tab", Shortcut = "Ctrl+4", DirectAction = () => StudioTabs.SelectedIndex = 3 },
+
+                new StudioPaletteCommand { Category = "Filter", Name = "Show All Entities", Command = _viewModel.SetKindFilterCommand, Parameter = "All" },
+                new StudioPaletteCommand { Category = "Filter", Name = "Show Grids Only", Command = _viewModel.SetKindFilterCommand, Parameter = "Grids" },
+                new StudioPaletteCommand { Category = "Filter", Name = "Show Planets Only", Command = _viewModel.SetKindFilterCommand, Parameter = "Planets" },
+                new StudioPaletteCommand { Category = "Filter", Name = "Show Voxels Only", Command = _viewModel.SetKindFilterCommand, Parameter = "Voxels" },
+                new StudioPaletteCommand { Category = "Filter", Name = "Show Players Only", Command = _viewModel.SetKindFilterCommand, Parameter = "Players" },
+
+                new StudioPaletteCommand { Category = "Selection", Name = "Copy GPS", Shortcut = "Ctrl+G", Command = _viewModel.CopyGpsCommand },
+                new StudioPaletteCommand { Category = "Selection", Name = "Delete Selected", Command = _viewModel.DeleteEntityCommand },
+                new StudioPaletteCommand { Category = "Selection", Name = "Group Move Selected", Command = _viewModel.GroupMoveCommand },
+
+                new StudioPaletteCommand { Category = "Grid", Name = "Repair Selected Grid(s)", Command = _viewModel.RepairGridCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Stop Velocity (Zero)", Command = _viewModel.StopGridCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Snap Above Nearest Planet (+150m)", Command = _viewModel.SnapToPlanetCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Convert to Ship", Command = _viewModel.ConvertToShipCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Convert to Station", Command = _viewModel.ConvertToStationCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Convert Armor to Heavy", Command = _viewModel.ConvertHeavyArmorCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Convert Armor to Light", Command = _viewModel.ConvertLightArmorCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Set All Blocks 100% Build", Command = _viewModel.SetGrid100BuildCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Set All Blocks 0% Framework", Command = _viewModel.SetGrid0BuildCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Enable Inertia Tensor", Command = _viewModel.EnableInertiaTensorCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Apply Armor Skin", Command = _viewModel.ApplySkinCommand },
+
+                new StudioPaletteCommand { Category = "Cube", Name = "Delete Selected Cube", Command = _viewModel.DeleteSelectedCubeCommand },
+                new StudioPaletteCommand { Category = "Cube", Name = "Neutralize Cube Owner", Command = _viewModel.NeutralizeCubeOwnerCommand },
+                new StudioPaletteCommand { Category = "Cube", Name = "Set Cube 100% Build", Command = _viewModel.CompleteCubeBuildCommand },
+                new StudioPaletteCommand { Category = "Cube", Name = "Set Cube 0% Framework", Command = _viewModel.SkeletonCubeBuildCommand }
+            };
+
+            var win = new CommandPaletteWindow(commands) { Owner = this };
+            win.ShowDialog();
+        }
 
         private async void BrowseWorld()
         {

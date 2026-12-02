@@ -32,7 +32,8 @@
                 <ui:Button Content="Blueprints" ToolTip="Blueprint Library (Ctrl+B)" Icon="{ui:SymbolIcon Grid24}" Click="BlueprintsButton_Click" Appearance="Secondary" Margin="0,2,6,2" />
                 <ui:Button Content="Import / Export" ToolTip="Import / Export / Create (Ctrl+Shift+E)" Icon="{ui:SymbolIcon ArrowSwap24}" Click="ImportExportButton_Click" Appearance="Secondary" Margin="0,2,6,2" />
                 <ui:Button Content="World Tools" ToolTip="World Diagnostics &amp; Cleanup (Ctrl+Shift+D)" Icon="{ui:SymbolIcon ShieldCheckmark24}" Click="DiagnosticsButton_Click" Appearance="Secondary" Margin="0,2,6,2" />
-                <ui:Button Content="Settings" ToolTip="Settings (Ctrl+,)" Icon="{ui:SymbolIcon Settings24}" Click="SettingsButton_Click" Appearance="Secondary" Margin="0,2,8,2" />
+                <ui:Button Content="Settings" ToolTip="Settings (Ctrl+,)" Icon="{ui:SymbolIcon Settings24}" Click="SettingsButton_Click" Appearance="Secondary" Margin="0,2,6,2" />
+                <ui:Button Content="Commands (Ctrl+K)" ToolTip="Open Command Palette (Ctrl+K)" Icon="{ui:SymbolIcon Search24}" Click="CommandPaletteButton_Click" Appearance="Secondary" Margin="0,2,8,2" />
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
