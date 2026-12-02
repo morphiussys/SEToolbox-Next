@@ -4,7 +4,12 @@
 
     using SEToolbox.Interfaces;
     using SEToolbox.Interop;
+    using SEToolbox.Services;
+    using SEToolbox.Support;
+    using System.Windows;
+    using System.Windows.Input;
     using VRage;
+    using VRageMath;
 
     public abstract class StructureBaseViewModel<TModel> : DataBaseViewModel, IStructureViewBase where TModel : IStructureBase
     {
@@ -230,6 +235,40 @@
                 MainViewModel.CalcDistances();
             }
         }
+
+        public ICommand PasteGpsCommand => new DelegateCommand(() =>
+        {
+            try
+            {
+                string text = Clipboard.GetText();
+                if (GpsCoordinate.TryParse(text, out var gps))
+                {
+                    PositionX = gps.Position.X;
+                    PositionY = gps.Position.Y;
+                    PositionZ = gps.Position.Z;
+                    OnPropertyChanged(nameof(PositionX));
+                    OnPropertyChanged(nameof(PositionY));
+                    OnPropertyChanged(nameof(PositionZ));
+                }
+            }
+            catch
+            {
+                // Ignore clipboard lock in RDP/headless environments.
+            }
+        });
+
+        public ICommand CopyGpsCommand => new DelegateCommand(() =>
+        {
+            try
+            {
+                string formatted = GpsCoordinate.Format(DisplayName, new Vector3D(PositionX, PositionY, PositionZ));
+                Clipboard.SetText(formatted);
+            }
+            catch
+            {
+                // Ignore clipboard lock in RDP/headless environments.
+            }
+        });
 
         #endregion
     }

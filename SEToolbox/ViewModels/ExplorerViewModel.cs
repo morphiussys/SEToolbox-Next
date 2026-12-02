@@ -192,6 +192,8 @@
 
         public ICommand TrashCleanerCommand => new DelegateCommand(TrashCleanerExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
 
+        public ICommand SnapToPlanetCommand => new DelegateCommand(SnapToPlanetExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid && Selections.Count > 0);
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
@@ -1153,6 +1155,34 @@
                 }
                 IsModified = true;
             }
+        }
+
+        public void SnapToPlanetExecuted()
+        {
+            var planets = Structures.OfType<StructurePlanetViewModel>().ToList();
+            if (planets.Count == 0)
+                return;
+
+            foreach (var sel in Selections)
+            {
+                if (sel?.DataModel == null || !sel.DataModel.PositionAndOrientation.HasValue)
+                    continue;
+
+                var pos = (Vector3D)sel.DataModel.PositionAndOrientation.Value.Position;
+                var nearest = planets.OrderBy(p => Vector3D.Distance(pos, p.DataModel.PositionAndOrientation.HasValue ? (Vector3D)p.DataModel.PositionAndOrientation.Value.Position : Vector3D.Zero)).First();
+                if (!nearest.DataModel.PositionAndOrientation.HasValue)
+                    continue;
+
+                var pCenter = (Vector3D)nearest.DataModel.PositionAndOrientation.Value.Position;
+                double radius = nearest.DataModel is StructurePlanetModel pm ? pm.Radius : 60000.0;
+                var snapped = GpsCoordinate.ComputePlanetSnapPosition(pos, pCenter, radius, 150.0);
+
+                sel.DataModel.PositionX = snapped.X;
+                sel.DataModel.PositionY = snapped.Y;
+                sel.DataModel.PositionZ = snapped.Z;
+            }
+            _dataModel.CalcDistances();
+            IsModified = true;
         }
 
         public bool GroupMoveCanExecute()

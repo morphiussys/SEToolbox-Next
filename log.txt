@@ -1,2 +1,8 @@
-2026-11-29 11:45:45.494 INFO  [1] - Starting.
-2026-11-29 11:45:45.936 INFO  [1] - World directory not found: 'C:\nonexistent'
+2026-11-29 11:47:04.052 INFO  [1] - Starting.
+2026-11-29 11:47:04.054 INFO  [1] - Loading settings.
+2026-11-29 11:47:04.069 DEBUG [1] - Showing splash screen.
+2026-11-29 11:47:04.286 INFO  [1] - Checking for updates.
+2026-11-29 11:47:04.766 DEBUG [1] - Configuring ServiceLocator.
+2026-11-29 11:47:04.767 DEBUG [1] - Initializing CoreToolbox.
+2026-11-29 11:47:05.199 INFO  [1] - Starting non-elevated updater process.
+2026-11-29 11:47:05.331 DEBUG [1] - Init returned false, closing early.
