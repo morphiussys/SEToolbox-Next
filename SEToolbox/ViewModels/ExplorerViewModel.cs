@@ -20,6 +20,7 @@
     using System.Linq;
     using System.Text;
     using System.Threading;
+    using System.Windows.Data;
     using System.Windows.Forms;
     using System.Windows.Input;
     using System.Windows.Shell;
@@ -50,6 +51,11 @@
 
         // If true, when adding new models to the collection, the new models will be highlighted as selected in the UI.
         private bool _selectNewStructure;
+        private string _searchQuery = string.Empty;
+        private string _entityTypeFilter = "All";
+        private System.Windows.Media.Media3D.Model3DGroup _selectedGridPreviewModel;
+        private string _selectedGridPreviewHeader = "Select a ship or station to preview in 3D";
+        private ICollectionView _structuresView;
 
         #endregion
 
@@ -208,6 +214,8 @@
 
         public ICommand ToggleDarkThemeCommand => new DelegateCommand(() => ThemeManager.SetDarkTheme(!ThemeManager.IsDarkThemeEnabled));
 
+        public ICommand SetEntityFilterCommand => new DelegateCommand<string>(f => EntityTypeFilter = string.IsNullOrEmpty(f) ? "All" : f);
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
@@ -269,8 +277,110 @@
                     if (_selectedStructure != null && !_ignoreUpdateSelection)
                         _selectedStructure.DataModel.InitializeAsync();
                     OnPropertyChanged(nameof(SelectedStructure));
+                    UpdateLive3DPreview();
                 }
             }
+        }
+
+        public string SearchQuery
+        {
+            get => _searchQuery;
+            set
+            {
+                if (_searchQuery != value)
+                {
+                    _searchQuery = value ?? string.Empty;
+                    OnPropertyChanged(nameof(SearchQuery));
+                    StructuresView?.Refresh();
+                }
+            }
+        }
+
+        public string EntityTypeFilter
+        {
+            get => _entityTypeFilter;
+            set
+            {
+                if (_entityTypeFilter != value)
+                {
+                    _entityTypeFilter = value ?? "All";
+                    OnPropertyChanged(nameof(EntityTypeFilter));
+                    StructuresView?.Refresh();
+                }
+            }
+        }
+
+        public ICollectionView StructuresView
+        {
+            get
+            {
+                if (_structuresView == null && Structures != null)
+                {
+                    _structuresView = CollectionViewSource.GetDefaultView(Structures);
+                    _structuresView.Filter = FilterStructureItem;
+                }
+                return _structuresView;
+            }
+        }
+
+        public System.Windows.Media.Media3D.Model3DGroup SelectedGridPreviewModel
+        {
+            get => _selectedGridPreviewModel;
+            private set { _selectedGridPreviewModel = value; OnPropertyChanged(nameof(SelectedGridPreviewModel)); }
+        }
+
+        public string SelectedGridPreviewHeader
+        {
+            get => _selectedGridPreviewHeader;
+            private set { _selectedGridPreviewHeader = value; OnPropertyChanged(nameof(SelectedGridPreviewHeader)); }
+        }
+
+        private bool FilterStructureItem(object obj)
+        {
+            if (!(obj is IStructureViewBase item) || item.DataModel == null)
+                return false;
+
+            if (!string.Equals(_entityTypeFilter, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                var ct = item.DataModel.ClassType;
+                bool matchType =
+                    (_entityTypeFilter == "Grids" && (ct == ClassType.LargeShip || ct == ClassType.SmallShip || ct == ClassType.LargeStation || ct == ClassType.SmallStation)) ||
+                    (_entityTypeFilter == "Planets" && ct == ClassType.Planet) ||
+                    (_entityTypeFilter == "Voxels" && ct == ClassType.Voxel) ||
+                    (_entityTypeFilter == "Players" && ct == ClassType.Character);
+                if (!matchType)
+                    return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                bool matchName = item.DataModel.DisplayName != null && item.DataModel.DisplayName.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) >= 0;
+                bool matchDesc = item.DataModel.Description != null && item.DataModel.Description.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!matchName && !matchDesc)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private void UpdateLive3DPreview()
+        {
+            var gridVm = _selectedStructure as StructureCubeGridViewModel;
+            var grid = gridVm?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
+            if (grid == null)
+            {
+                SelectedGridPreviewModel = null;
+                SelectedGridPreviewHeader = _selectedStructure?.DataModel == null
+                    ? "Select a ship or station to preview in 3D"
+                    : $"{_selectedStructure.DataModel.DisplayName} ({_selectedStructure.DataModel.ClassType})";
+                return;
+            }
+
+            SelectedGridPreviewModel = GridMeshBuilder.BuildCubeGridModel(grid);
+            var bounds = GridMeshBuilder.ComputeGridBounds(grid);
+            int count = grid.CubeBlocks?.Count ?? 0;
+            string name = string.IsNullOrWhiteSpace(grid.DisplayName) ? "CubeGrid" : grid.DisplayName;
+            SelectedGridPreviewHeader = $"{name} · {count:N0} blocks · {bounds.SizeX:0.#}m × {bounds.SizeY:0.#}m × {bounds.SizeZ:0.#}m";
         }
 
         public ObservableCollection<IStructureViewBase> Selections

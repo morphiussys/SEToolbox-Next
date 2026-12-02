@@ -4,11 +4,12 @@
     using System.Windows;
     using System.Windows.Data;
     using System.Windows.Shell;
+    using Wpf.Ui.Controls;
 
     /// <summary>
     /// Interaction logic for WindowExplorer.xaml
     /// </summary>
-    public partial class WindowExplorer : Window
+    public partial class WindowExplorer : FluentWindow
     {
         public WindowExplorer()
         {
