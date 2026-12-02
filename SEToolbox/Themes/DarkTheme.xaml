@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="NextBgBrush" Color="#12161F" />
+    <SolidColorBrush x:Key="NextSurfaceBrush" Color="#1A202C" />
+    <SolidColorBrush x:Key="NextTextBrush" Color="#E6EDF3" />
+    <SolidColorBrush x:Key="NextBorderBrush" Color="#2D3748" />
+    <SolidColorBrush x:Key="NextAccentBrush" Color="#3B82F6" />
+
+    <Style TargetType="{x:Type Window}">
+        <Setter Property="Background" Value="{StaticResource NextBgBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type Menu}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type DataGrid}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="RowBackground" Value="#161B26" />
+        <Setter Property="AlternatingRowBackground" Value="#1D2432" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+    </Style>
+    <Style TargetType="{x:Type ListBox}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+    </Style>
+    <Style TargetType="{x:Type TextBox}">
+        <Setter Property="Background" Value="#0E121A" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+        <Setter Property="CaretBrush" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type Button}">
+        <Setter Property="Background" Value="#252E3F" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+    </Style>
+</ResourceDictionary>

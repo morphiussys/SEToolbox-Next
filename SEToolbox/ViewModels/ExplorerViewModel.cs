@@ -200,6 +200,14 @@
 
         public ICommand BlueprintBrowserCommand => new DelegateCommand(BlueprintBrowserExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
 
+        private readonly UndoManager _undoManager = new UndoManager();
+
+        public ICommand UndoCommand => new DelegateCommand(() => { if (_undoManager.Undo()) IsModified = true; }, () => _undoManager.CanUndo);
+
+        public ICommand RedoCommand => new DelegateCommand(() => { if (_undoManager.Redo()) IsModified = true; }, () => _undoManager.CanRedo);
+
+        public ICommand ToggleDarkThemeCommand => new DelegateCommand(() => ThemeManager.SetDarkTheme(!ThemeManager.IsDarkThemeEnabled));
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
