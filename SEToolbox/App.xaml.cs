@@ -21,6 +21,11 @@
     /// </summary>
     public partial class App : Application
     {
+        static App()
+        {
+            FrameworkCompatibilityPreferences.KeepTextBoxDisplaySynchronizedWithTextProperty = false;
+        }
+
         private static string GetArgValue(string[] args, string flag)
         {
             for (int i = 0; i < args.Length - 1; i++)
@@ -116,7 +121,6 @@
             ServiceLocator.Register<IColorDialog, ColorDialogViewModel>();
             ServiceLocator.Register<IFolderBrowserDialog, FolderBrowserDialogViewModel>();
 
-            FrameworkCompatibilityPreferences.KeepTextBoxDisplaySynchronizedWithTextProperty = false;
             ThemeManager.SetDarkTheme(true);
 
             Log.Debug("Initializing CoreToolbox.");
