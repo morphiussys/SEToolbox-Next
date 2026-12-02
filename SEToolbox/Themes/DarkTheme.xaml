@@ -4,16 +4,31 @@
     <SolidColorBrush x:Key="NextSurfaceBrush" Color="#1A202C" />
     <SolidColorBrush x:Key="NextElevatedBrush" Color="#232B3B" />
     <SolidColorBrush x:Key="NextTextBrush" Color="#E6EDF3" />
-    <SolidColorBrush x:Key="NextMutedBrush" Color="#9FB0C7" />
+    <SolidColorBrush x:Key="NextMutedBrush" Color="#7D8FA8" />
     <SolidColorBrush x:Key="NextBorderBrush" Color="#2D3748" />
-    <SolidColorBrush x:Key="NextAccentBrush" Color="#3B82F6" />
+    <SolidColorBrush x:Key="NextAccentBrush" Color="#2563EB" />
 
-    <Style TargetType="{x:Type Window}">
-        <Setter Property="Background" Value="{StaticResource NextBgBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
-    </Style>
+    <!-- Override WPF SystemColors so all Window/UserControl/ListView/Dialog subclasses inherit dark theme -->
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#1A202C" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#E6EDF3" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#12161F" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#E6EDF3" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlLightBrushKey}" Color="#232B3B" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlDarkBrushKey}" Color="#2D3748" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#2563EB" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#E6EDF3" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.GrayTextBrushKey}" Color="#64748B" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuBrushKey}" Color="#1A202C" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuBarBrushKey}" Color="#1A202C" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuTextBrushKey}" Color="#E6EDF3" />
+
     <Style TargetType="{x:Type Menu}">
         <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type MenuItem}">
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
     </Style>
     <Style TargetType="{x:Type ToolBarPanel}">
@@ -33,7 +48,14 @@
         <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
     </Style>
     <Style TargetType="{x:Type TabItem}">
+        <Setter Property="Background" Value="{StaticResource NextElevatedBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{StaticResource NextAccentBrush}" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="{x:Type ListView}">
         <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
@@ -76,6 +98,12 @@
         <Setter Property="Background" Value="{StaticResource NextElevatedBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="#161B24" />
+                <Setter Property="Foreground" Value="#64748B" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="{x:Type GridSplitter}">
         <Setter Property="Background" Value="{StaticResource NextBorderBrush}" />
