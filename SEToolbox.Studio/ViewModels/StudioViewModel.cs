@@ -38,6 +38,8 @@ namespace SEToolbox.Studio.ViewModels
     public sealed class StudioViewModel : INotifyPropertyChanged
     {
         private readonly SeKernelSession _session = new SeKernelSession();
+        public SeKernelSession Session => _session;
+        public void NotifyWorldMutated(string status) => RefreshAfterEdit(status);
         private CancellationTokenSource _selectionCts;
 
         private List<EntitySummary> _allEntities = new List<EntitySummary>();

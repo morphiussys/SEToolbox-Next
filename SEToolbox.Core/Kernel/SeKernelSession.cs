@@ -643,5 +643,119 @@ namespace SEToolbox.Core.Kernel
             IsModified = true;
             return true;
         }
+
+        // --- World Diagnostics & Cleanup ---
+
+        public Task<DependencyReport> AuditDependenciesAsync(CancellationToken ct = default)
+        {
+            return Task.Run(() =>
+            {
+                if (!IsWorldLoaded) return new DependencyReport();
+                SeKernelHost.LoadDefinitions();
+                ct.ThrowIfCancellationRequested();
+                var grids = _sector.SectorObjects.OfType<MyObjectBuilder_CubeGrid>();
+                return DependencyAnalyzer.Analyze(grids);
+            }, ct);
+        }
+
+        public int StripMissingBlocks()
+        {
+            if (!IsWorldLoaded) return 0;
+            int removed = DependencyAnalyzer.StripMissingBlocks(_sector.SectorObjects.OfType<MyObjectBuilder_CubeGrid>());
+            if (removed > 0) IsModified = true;
+            return removed;
+        }
+
+        public int ClearDlcSkinsAndDowngradeArmor()
+        {
+            if (!IsWorldLoaded) return 0;
+            int changed = DependencyAnalyzer.ClearDlcSkinsAndDowngradeArmor(_sector.SectorObjects.OfType<MyObjectBuilder_CubeGrid>());
+            if (changed > 0) IsModified = true;
+            return changed;
+        }
+
+        public Task<List<TrashCandidate>> FindTrashCandidatesAsync(TrashCleanRules rules, CancellationToken ct = default)
+        {
+            return Task.Run(() =>
+            {
+                if (!IsWorldLoaded) return new List<TrashCandidate>();
+                ct.ThrowIfCancellationRequested();
+                var players = _sector.SectorObjects
+                    .OfType<MyObjectBuilder_Character>()
+                    .Where(c => c.PositionAndOrientation.HasValue)
+                    .Select(c => (Vector3D)c.PositionAndOrientation.Value.Position)
+                    .ToList();
+                return WorldCleanerService.FindCandidates(_sector.SectorObjects, players, rules ?? new TrashCleanRules());
+            }, ct);
+        }
+
+        public int ApplyTrashCleanup(IEnumerable<TrashCandidate> candidates)
+        {
+            if (!IsWorldLoaded || candidates == null) return 0;
+            int removed = WorldCleanerService.ApplyCleanup(_sector.SectorObjects, candidates);
+            if (removed > 0) IsModified = true;
+            return removed;
+        }
+
+        public Task<WorldResourceSummary> BuildResourceReportAsync(CancellationToken ct = default)
+        {
+            return Task.Run(() =>
+            {
+                var report = new WorldResourceSummary
+                {
+                    WorldName = ActiveWorld?.Name ?? "Unknown",
+                    GameMode = ActiveWorld?.GameMode ?? "Unknown"
+                };
+                if (!IsWorldLoaded) return report;
+
+                SeKernelHost.LoadDefinitions();
+                var dict = new Dictionary<string, WorldComponentSummary>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var entity in _sector.SectorObjects)
+                {
+                    if (entity == null) continue;
+                    ct.ThrowIfCancellationRequested();
+                    report.TotalEntities++;
+
+                    if (entity is MyObjectBuilder_CubeGrid grid)
+                    {
+                        report.GridCount++;
+                        if (grid.CubeBlocks == null) continue;
+                        foreach (var b in grid.CubeBlocks)
+                        {
+                            report.TotalBlocks++;
+                            if (b.IntegrityPercent < 0.9999f) report.DamagedBlocks++;
+
+                            var def = SpaceEngineersApi.GetCubeDefinition(b.TypeId, grid.GridSizeEnum, b.SubtypeName);
+                            int pcu = def?.PCU ?? 1;
+                            float mass = def?.Mass ?? 0f;
+                            report.TotalPcu += pcu;
+
+                            string key = $"{grid.GridSizeEnum}:{b.TypeId}:{b.SubtypeName}";
+                            if (!dict.TryGetValue(key, out var item))
+                            {
+                                item = new WorldComponentSummary
+                                {
+                                    TypeId = b.TypeId.ToString(),
+                                    SubtypeName = b.SubtypeName ?? b.TypeId.ToString(),
+                                    FriendlyName = def?.DisplayNameText ?? b.SubtypeName ?? b.TypeId.ToString()
+                                };
+                                dict[key] = item;
+                            }
+                            item.Count++;
+                            item.TotalPcu += pcu;
+                            item.TotalMassKg += mass;
+                        }
+                    }
+                    else if (entity is MyObjectBuilder_Planet) report.PlanetCount++;
+                    else if (entity is MyObjectBuilder_VoxelMap) report.VoxelCount++;
+                    else if (entity is MyObjectBuilder_Character) report.CharacterCount++;
+                    else if (entity is MyObjectBuilder_FloatingObject) report.FloatingCount++;
+                }
+
+                report.Components.AddRange(dict.Values.OrderByDescending(c => c.Count));
+                return report;
+            }, ct);
+        }
     }
 }

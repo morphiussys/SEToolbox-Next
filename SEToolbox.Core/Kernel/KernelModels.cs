@@ -147,4 +147,30 @@ namespace SEToolbox.Core.Kernel
         // Inventory (Character / Bag)
         public List<InventoryItemSummary> InventoryItems { get; } = new List<InventoryItemSummary>();
     }
+
+    public sealed class WorldComponentSummary
+    {
+        public string TypeId { get; set; }
+        public string SubtypeName { get; set; }
+        public string FriendlyName { get; set; }
+        public int Count { get; set; }
+        public int TotalPcu { get; set; }
+        public double TotalMassKg { get; set; }
+    }
+
+    public sealed class WorldResourceSummary
+    {
+        public string WorldName { get; set; }
+        public string GameMode { get; set; }
+        public int TotalEntities { get; set; }
+        public int GridCount { get; set; }
+        public int PlanetCount { get; set; }
+        public int VoxelCount { get; set; }
+        public int CharacterCount { get; set; }
+        public int FloatingCount { get; set; }
+        public int TotalBlocks { get; set; }
+        public int TotalPcu { get; set; }
+        public int DamagedBlocks { get; set; }
+        public List<WorldComponentSummary> Components { get; } = new List<WorldComponentSummary>();
+    }
 }

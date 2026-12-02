@@ -45,6 +45,11 @@ namespace SEToolbox.Studio
                         break;
                 }
             }
+            else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.D)
+            {
+                OpenDiagnostics();
+                e.Handled = true;
+            }
         }
 
         private void BlueprintsButton_Click(object sender, System.Windows.RoutedEventArgs e)
@@ -52,9 +57,25 @@ namespace SEToolbox.Studio
             OpenBlueprints();
         }
 
+        private void DiagnosticsButton_Click(object sender, System.Windows.RoutedEventArgs e)
+        {
+            OpenDiagnostics();
+        }
+
         private void OpenBlueprints()
         {
             var win = new BlueprintWindow(_viewModel) { Owner = this };
+            win.ShowDialog();
+        }
+
+        private void OpenDiagnostics()
+        {
+            if (!_viewModel.Session.IsWorldLoaded)
+            {
+                _viewModel.StatusText = "Load a world first to run World Tools.";
+                return;
+            }
+            var win = new DiagnosticsWindow(_viewModel) { Owner = this };
             win.ShowDialog();
         }
     }
