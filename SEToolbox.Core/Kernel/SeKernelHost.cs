@@ -53,6 +53,8 @@ namespace SEToolbox.Core.Kernel
                     "SpaceEngineers");
 
                 MyFileSystem.ExePath = GameBinPath;
+                VRage.Utils.MyLog.Default = MySandboxGame.Log;
+                typeof(MyTexts).TypeInitializer?.Invoke(null, null);
                 MyFileSystem.Init(ContentPath, UserDataPath);
                 MyFileSystem.InitUserSpecific(null);
 
@@ -109,12 +111,19 @@ namespace SEToolbox.Core.Kernel
 
                 if (MyDefinitionManager.Static != null)
                 {
-                    if (!MyDefinitionManager.Static.GetAllDefinitions().Any())
+                    try
                     {
-                        MyDefinitionManager.Static.PreloadDefinitions();
-                        MyDefinitionManager.Static.LoadData(new List<MyObjectBuilder_Checkpoint.ModItem>());
+                        if (!MyDefinitionManager.Static.GetAllDefinitions().Any())
+                        {
+                            MyDefinitionManager.Static.PreloadDefinitions();
+                            MyDefinitionManager.Static.LoadData(new List<MyObjectBuilder_Checkpoint.ModItem>());
+                        }
+                        _definitionsLoaded = true;
                     }
-                    _definitionsLoaded = true;
+                    catch
+                    {
+                        _definitionsLoaded = false;
+                    }
                 }
             }
         }

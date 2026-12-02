@@ -40,20 +40,27 @@ namespace SEToolbox.Studio
 
         private async void ScanTrash_Click(object sender, RoutedEventArgs e)
         {
-            int.TryParse(MinBlocksBox.Text, out int minBlocks);
-            double? distKm = double.TryParse(DistKmBox.Text, out double d) ? d : (double?)null;
-            var rules = new TrashCleanRules
+            try
             {
-                MinBlockCount = Math.Max(0, minBlocks),
-                RequirePowerOrBeacon = RequirePowerChk.IsChecked == true,
-                RemoveFloatingObjects = IncludeFloatingChk.IsChecked == true,
-                MaxDistanceFromPlayersKm = distKm
-            };
+                int.TryParse(MinBlocksBox.Text, out int minBlocks);
+                double? distKm = double.TryParse(DistKmBox.Text, out double d) ? d : (double?)null;
+                var rules = new TrashCleanRules
+                {
+                    MinBlockCount = Math.Max(0, minBlocks),
+                    RequirePowerOrBeacon = RequirePowerChk.IsChecked == true,
+                    RemoveFloatingObjects = IncludeFloatingChk.IsChecked == true,
+                    MaxDistanceFromPlayersKm = distKm
+                };
 
-            StatusText.Text = "Scanning for trash candidates...";
-            _trashCandidates = await _vm.Session.FindTrashCandidatesAsync(rules);
-            TrashList.ItemsSource = _trashCandidates;
-            StatusText.Text = $"Found {_trashCandidates.Count:#,##0} trash candidate(s).";
+                StatusText.Text = "Scanning for trash candidates...";
+                _trashCandidates = await _vm.Session.FindTrashCandidatesAsync(rules);
+                TrashList.ItemsSource = _trashCandidates;
+                StatusText.Text = $"Found {_trashCandidates.Count:#,##0} trash candidate(s).";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Trash scan error: {ex.Message}";
+            }
         }
 
         private void ApplyTrash_Click(object sender, RoutedEventArgs e)
@@ -74,11 +81,18 @@ namespace SEToolbox.Studio
 
         private async void ScanDeps_Click(object sender, RoutedEventArgs e)
         {
-            StatusText.Text = "Scanning grids for Mod, DLC, and Missing definitions...";
-            var report = await _vm.Session.AuditDependenciesAsync();
-            DepsList.ItemsSource = report.Entries;
-            AuditSummaryText.Text = $"Grids: {report.TotalGridsScanned} | Blocks: {report.TotalBlocksScanned:#,##0} | Missing: {report.MissingBlockCount:#,##0} | DLC: {report.DlcBlockCount:#,##0} | Mod: {report.ModBlockCount:#,##0}";
-            StatusText.Text = $"Dependency audit complete ({report.Entries.Count} unique entries).";
+            try
+            {
+                StatusText.Text = "Scanning grids for Mod, DLC, and Missing definitions...";
+                var report = await _vm.Session.AuditDependenciesAsync();
+                DepsList.ItemsSource = report.Entries;
+                AuditSummaryText.Text = $"Grids: {report.TotalGridsScanned} | Blocks: {report.TotalBlocksScanned:#,##0} | Missing: {report.MissingBlockCount:#,##0} | DLC: {report.DlcBlockCount:#,##0} | Mod: {report.ModBlockCount:#,##0}";
+                StatusText.Text = $"Dependency audit complete ({report.Entries.Count} unique entries).";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Dependency scan error: {ex.Message}";
+            }
         }
 
         private void DowngradeDlc_Click(object sender, RoutedEventArgs e)
@@ -97,11 +111,18 @@ namespace SEToolbox.Studio
 
         private async void GenerateReport_Click(object sender, RoutedEventArgs e)
         {
-            StatusText.Text = "Generating world resource & component report...";
-            var report = await _vm.Session.BuildResourceReportAsync();
-            ReportList.ItemsSource = report.Components;
-            ReportSummaryText.Text = $"Entities: {report.TotalEntities:#,##0} | Grids: {report.GridCount:#,##0} | Planets: {report.PlanetCount} | Voxels: {report.VoxelCount} | Blocks: {report.TotalBlocks:#,##0} | PCU: {report.TotalPcu:#,##0} | Damaged: {report.DamagedBlocks:#,##0}";
-            StatusText.Text = $"Report generated ({report.Components.Count:#,##0} unique block types).";
+            try
+            {
+                StatusText.Text = "Generating world resource & component report...";
+                var report = await _vm.Session.BuildResourceReportAsync();
+                ReportList.ItemsSource = report.Components;
+                ReportSummaryText.Text = $"Entities: {report.TotalEntities:#,##0} | Grids: {report.GridCount:#,##0} | Planets: {report.PlanetCount} | Voxels: {report.VoxelCount} | Blocks: {report.TotalBlocks:#,##0} | PCU: {report.TotalPcu:#,##0} | Damaged: {report.DamagedBlocks:#,##0}";
+                StatusText.Text = $"Report generated ({report.Components.Count:#,##0} unique block types).";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Report error: {ex.Message}";
+            }
         }
 
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
