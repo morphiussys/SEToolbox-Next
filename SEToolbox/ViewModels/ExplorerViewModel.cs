@@ -82,6 +82,10 @@ namespace SEToolbox.ViewModels
             Selections.CollectionChanged += (sender, e) =>
             {
                 OnPropertyChanged(nameof(IsMultipleSelections));
+                OnPropertyChanged(nameof(HasSelection));
+                OnPropertyChanged(nameof(IsSingleCubeGridSelected));
+                OnPropertyChanged(nameof(HasCubeGridSelected));
+                OnPropertyChanged(nameof(IsMultiVoxelSelected));
                 RefreshInlinePreview();
             };
 
@@ -427,6 +431,9 @@ namespace SEToolbox.ViewModels
                     if (_selectedStructure != null && !_ignoreUpdateSelection)
                         _selectedStructure.DataModel.InitializeAsync();
                     OnPropertyChanged(nameof(SelectedStructure));
+                    OnPropertyChanged(nameof(IsSingleCubeGridSelected));
+                    OnPropertyChanged(nameof(HasSelection));
+                    OnPropertyChanged(nameof(HasCubeGridSelected));
                 }
             }
         }
@@ -452,6 +459,19 @@ namespace SEToolbox.ViewModels
                 return _selections.Count > 1;
             }
         }
+
+        public bool HasSelection => _selections.Count > 0;
+
+        public bool IsSingleCubeGridSelected =>
+            _selections.Count == 1 && _selectedStructure is StructureCubeGridViewModel;
+
+        public bool HasCubeGridSelected =>
+            _selections.OfType<StructureCubeGridViewModel>().Any();
+
+        public bool IsMultiVoxelSelected =>
+            _selections.Count == 2 &&
+            _selections[0].DataModel.ClassType == ClassType.Voxel &&
+            _selections[1].DataModel.ClassType == ClassType.Voxel;
 
         public WorldResource ActiveWorld
         {

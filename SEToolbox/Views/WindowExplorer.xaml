@@ -19,6 +19,7 @@
         WindowStartupLocation="CenterScreen" Icon="/SEToolbox;component/app.ico"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="None"
         Background="#11141B"
+        PreviewKeyDown="Window_PreviewKeyDown"
         commands:DialogCloser.DialogResult="{Binding CloseResult}"
         commands:DialogService.IsRegisteredView="True">
     <i:Interaction.Triggers>
@@ -47,8 +48,19 @@
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenCommand}" />
         <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveCommand}" />
         <KeyBinding Key="R" Modifiers="Control" Command="{Binding ReloadCommand}" />
+        <KeyBinding Key="F5" Command="{Binding ReloadCommand}" />
         <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoCommand}" />
         <KeyBinding Key="Y" Modifiers="Control" Command="{Binding RedoCommand}" />
+        <KeyBinding Key="B" Modifiers="Control" Command="{Binding BlueprintBrowserCommand}" />
+        <KeyBinding Key="G" Modifiers="Control" Command="{Binding CopyObjectGpsCommand}" />
+        <KeyBinding Key="M" Modifiers="Control" Command="{Binding GroupMoveCommand}" />
+        <KeyBinding Key="R" Modifiers="Control+Shift" Command="{Binding RepairShipsCommand}" />
+        <KeyBinding Key="P" Modifiers="Control+Shift" Command="{Binding SnapToPlanetCommand}" />
+        <KeyBinding Key="A" Modifiers="Control+Shift" Command="{Binding AnalyzeDependenciesCommand}" />
+        <KeyBinding Key="T" Modifiers="Control+Shift" Command="{Binding TrashCleanerCommand}" />
+        <KeyBinding Key="C" Modifiers="Control+Shift" Command="{Binding GridCustomizerCommand}" />
+        <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding OpenSettingsCommand}" />
+        <KeyBinding Key="F1" Command="{Binding AboutCommand}" />
     </Window.InputBindings>
     <Grid>
         <Grid.RowDefinitions>
@@ -69,274 +81,111 @@
         <!-- Row 1: Industrial Hazard Stripe Accent -->
         <Border Grid.Row="1" Background="{StaticResource HazardStripeBrush}" />
 
-        <!-- Row 2: Classic Menu + Industrial Vector Command Bar & Filter Pills -->
+        <!-- Row 2: Consolidated 4-Menu Header + Contextual Quick-Action Bar & Filter Pills -->
         <StackPanel Grid.Row="2" Background="#151922">
-            <Menu Background="#151922" Padding="6,2">
-                <Menu.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <DockPanel HorizontalAlignment="Stretch" Height="22"/>
-                    </ItemsPanelTemplate>
-                </Menu.ItemsPanel>
-                <MenuItem Header="{lex:Loc WnExplorerMnuFile}" Style="{StaticResource ToolBarTopMenuitem}">
-                    <MenuItem.Icon>
-                        <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=document}"/>
-                    </MenuItem.Icon>
-                    <MenuItem Command="{Binding OpenCommand}" Header="{lex:Loc WnExplorerMnuFileOpen}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=folder}"/>
-                        </MenuItem.Icon>
+            <Grid Background="#151922">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Menu Grid.Column="0" Background="#151922" Padding="6,2">
+                    <Menu.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Height="24" />
+                        </ItemsPanelTemplate>
+                    </Menu.ItemsPanel>
+
+                    <!-- 1. File (Open, Save, Reload, Import, Export) -->
+                    <MenuItem Header="{lex:Loc WnExplorerMnuFile}" Style="{StaticResource ToolBarTopMenuitem}">
+                        <MenuItem Command="{Binding OpenCommand}" Header="{lex:Loc WnExplorerMnuFileOpen}" InputGestureText="Ctrl+O" />
+                        <MenuItem Command="{Binding SaveCommand}" Header="{lex:Loc WnExplorerMnuFileSave}" InputGestureText="Ctrl+S" />
+                        <MenuItem Command="{Binding ReloadCommand}" Header="{lex:Loc WnExplorerMnuFileReload}" InputGestureText="Ctrl+R" ToolTip="{lex:Loc WnExplorerMnuFileReloadToolip}" />
+                        <Separator />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuImport}" Command="{Binding IsActiveCommand}">
+                            <MenuItem Header="Blueprint Library..." Command="{Binding BlueprintBrowserCommand}" InputGestureText="Ctrl+B" />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuImportSandbox}" Command="{Binding ImportSandboxObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuImportSandboxTooltip}" />
+                            <Separator />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuImportAsteroid}" Command="{Binding ImportVoxelCommand}" />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuImport3DAsteroid}" Command="{Binding ImportAsteroidModelCommand}" />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuImport3DModel}" Command="{Binding ImportModelCommand}" />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuImportImage}" Command="{Binding ImportImageCommand}" ToolTip="{lex:Loc WnExplorerMnuImportImageTooltip}" />
+                        </MenuItem>
+                        <MenuItem Header="{lex:Loc WnExplorerMnuExport}" Command="{Binding IsActiveCommand}">
+                            <MenuItem Header="{lex:Loc WnExplorerMnuExportBlueprint}" Command="{Binding ExportBlueprintCommand}" ToolTip="{lex:Loc WnExplorerMnuExportBlueprintTooltip}" />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuExportPrefab}" Command="{Binding ExportPrefabObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuExportPrefabTooltip}" />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuExportSpawnGroup}" Command="{Binding ExportSpawnGroupObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuExportSpawnGroupTooltip}" />
+                            <Separator />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuExportSandboxWithOwner}" Command="{Binding ExportSandboxObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuExportSandboxWithOwnerTooltip}" />
+                            <MenuItem Header="{lex:Loc WnExplorerMnuExportSandboxWithoutOwner}" Command="{Binding ExportBasicSandboxObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuExportSandboxWithoutOwnerTooltip}" />
+                        </MenuItem>
                     </MenuItem>
-                    <MenuItem Command="{Binding SaveCommand}" Header="{lex:Loc WnExplorerMnuFileSave}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=disk_blue}"/>
-                        </MenuItem.Icon>
+
+                    <!-- 2. World (Diagnostics, Cleanup, Explorer Links) -->
+                    <MenuItem Header="{lex:Loc WnExplorerMnuWorld}" Style="{StaticResource ToolBarTopMenuitem}">
+                        <MenuItem Header="Mod &amp; DLC Audit..." Command="{Binding AnalyzeDependenciesCommand}" InputGestureText="Ctrl+Shift+A" />
+                        <MenuItem Header="Trash Cleaner..." Command="{Binding TrashCleanerCommand}" InputGestureText="Ctrl+Shift+T" />
+                        <Separator />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuWorldReportResource}" Command="{Binding WorldReportCommand}" />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuWorldComponentList}" Command="{Binding OpenComponentListCommand}" />
+                        <Separator />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuWorldOpenFolder}" Command="{Binding OpenFolderCommand}" />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuWorldViewRaw}" Command="{Binding ViewSandboxCommand}" />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuWorldViewSteam}" Command="{Binding OpenWorkshopCommand}" />
                     </MenuItem>
-                    <!--<MenuItem Command="{Binding SaveAsCommand}" Header="{lex:Loc WnExplorerMnuFileSaveAs}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=disk_blue}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>-->
-                    <Separator />
-                    <MenuItem Command="{Binding ReloadCommand}" Header="{lex:Loc WnExplorerMnuFileReload}" ToolTip="{lex:Loc WnExplorerMnuFileReloadToolip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=refresh}"/>
-                        </MenuItem.Icon>
+
+                    <!-- 3. Tools (Create, Grid & Selection Tools, 3D) -->
+                    <MenuItem Header="Tools" Command="{Binding IsActiveCommand}" Style="{StaticResource ToolBarTopMenuitem}">
+                        <MenuItem Header="Blueprint Library Browser..." Command="{Binding BlueprintBrowserCommand}" InputGestureText="Ctrl+B" />
+                        <MenuItem Header="Grid Customizer (Skins / Scripts / PCU)..." Command="{Binding GridCustomizerCommand}" InputGestureText="Ctrl+Shift+C" />
+                        <MenuItem Header="Interactive 3D Preview..." Command="{Binding Preview3DCommand}" />
+                        <Separator />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuCreateComponent}" Command="{Binding CreateFloatingItemCommand}" />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuCreateAsteroidField}" Command="{Binding GenerateVoxelFieldCommand}" />
+                        <Separator />
+                        <MenuItem Header="Convert Selected to Ship" Command="{Binding ConvertToShipCommand}" />
+                        <MenuItem Header="Convert Selected to Station" Command="{Binding ConvertToStationCommand}" />
+                        <MenuItem Header="Enable Inertia Tensor" Command="{Binding InertiaTensorOnCommand}" CommandParameter="{StaticResource True}" />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuSelectionRejoinShip}" Command="{Binding RejoinShipCommand}" />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuSelectionMergeShip}" Command="{Binding JoinShipPartsCommand}" />
+                        <MenuItem Header="{lex:Loc WnExplorerMnuSelectionMergeAsteroid}" Command="{Binding VoxelMergeCommand}" />
                     </MenuItem>
-                </MenuItem>
-                <Separator Style="{StaticResource DockPanelSeparator}" />
-                <MenuItem Header="{lex:Loc WnExplorerMnuImport}" Command="{Binding IsActiveCommand}" Style="{StaticResource ToolBarTopMenuitem}">
-                    <MenuItem.Icon>
-                        <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=import1}" />
-                    </MenuItem.Icon>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuImportAsteroid}" Command="{Binding ImportVoxelCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=asteroid}" />
-                        </MenuItem.Icon>
+
+                    <!-- 4. Options (Settings, Language, Help) -->
+                    <MenuItem Header="{lex:Loc WnExplorerMnuOptions}" Style="{StaticResource ToolBarTopMenuitem}">
+                        <MenuItem Command="{Binding OpenSettingsCommand}" Header="{lex:Loc WnExplorerMnuOptionsSettings}" InputGestureText="Ctrl+," />
+                        <MenuItem Command="{Binding LanguageCommand}" Header="{lex:Loc WnExplorerMnuOptionsLanguages}" ItemsSource="{Binding Languages}">
+                            <MenuItem.Resources>
+                                <Image x:Shared="False" x:Key="MenuIcon" Width="16" Height="16" Source="{Binding ImageName, Converter={StaticResource ResourceToImageConverter}}" />
+                            </MenuItem.Resources>
+                            <MenuItem.ItemContainerStyle>
+                                <Style TargetType="MenuItem">
+                                    <Setter Property="Header" Value="{Binding Path=Name}" />
+                                    <Setter Property="Command" Value="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=MenuItem}, Path=DataContext.SetLanguageCommand}" />
+                                    <Setter Property="CommandParameter" Value="{Binding Path=IetfLanguageTag}" />
+                                    <Setter Property="Icon" Value="{StaticResource MenuIcon}" />
+                                </Style>
+                            </MenuItem.ItemContainerStyle>
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem Command="{Binding OpenDocumentationLinkCommand}" Header="{lex:Loc WnExplorerMnuOptionsDocumentation}" />
+                        <MenuItem Command="{Binding OpenSupportLinkCommand}" Header="{lex:Loc WnExplorerMnuOptionsSupport}" />
+                        <MenuItem Command="{Binding OpenUpdatesLinkCommand}" Header="{lex:Loc WnExplorerMnuOptionsUpdates}" />
+                        <Separator />
+                        <MenuItem Command="{Binding AboutCommand}" Header="{lex:Loc WnExplorerMnuOptionsAbout}" InputGestureText="F1" />
                     </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuImport3DAsteroid}" Command="{Binding ImportAsteroidModelCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=Asteroid_model}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuImportImage}" Command="{Binding ImportImageCommand}" ToolTip="{lex:Loc WnExplorerMnuImportImageTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=photo_scenery}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuImport3DModel}" Command="{Binding ImportModelCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=icecube}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuImportSandbox}" Command="{Binding ImportSandboxObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuImportSandboxTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=SECubes16}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                </MenuItem>
-                <MenuItem Header="{lex:Loc WnExplorerMnuExport}" Command="{Binding IsActiveCommand}" Style="{StaticResource ToolBarTopMenuitem}">
-                    <MenuItem.Icon>
-                        <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=export}" />
-                    </MenuItem.Icon>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuExportSandboxWithOwner}" Command="{Binding ExportSandboxObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuExportSandboxWithOwnerTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=export}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuExportSandboxWithoutOwner}" Command="{Binding ExportBasicSandboxObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuExportSandboxWithoutOwnerTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=export}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuExportPrefab}" Command="{Binding ExportPrefabObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuExportPrefabTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=export}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuExportSpawnGroup}" Command="{Binding ExportSpawnGroupObjectCommand}" ToolTip="{lex:Loc WnExplorerMnuExportSpawnGroupTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=export}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuExportBlueprint}" Command="{Binding ExportBlueprintCommand}" ToolTip="{lex:Loc WnExplorerMnuExportBlueprintTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=export}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                </MenuItem>
-                <MenuItem Header="{lex:Loc WnExplorerMnuCreate}" Command="{Binding IsActiveCommand}" Style="{StaticResource ToolBarTopMenuitem}">
-                    <MenuItem.Icon>
-                        <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=package_add}" />
-                    </MenuItem.Icon>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuCreateComponent}" Command="{Binding CreateFloatingItemCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=screwdriver}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuCreateAsteroidField}" Command="{Binding GenerateVoxelFieldCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=asteroid}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                </MenuItem>
-                <MenuItem Header="{lex:Loc WnExplorerMnuSelection}" Command="{Binding IsActiveCommand}" Style="{StaticResource ToolBarTopMenuitem}">
-                    <MenuItem.Icon>
-                        <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=selection}" />
-                    </MenuItem.Icon>
-                    <MenuItem Command="{Binding DeleteObjectCommand}" Header="{lex:Loc WnExplorerMnuSelectionDelete}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=delete2}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuJoinedGrids}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=cube_molecule}"/>
-                        </MenuItem.Icon>
-                        <MenuItem.Items>
-                            <MenuItem Header="{lex:Loc SEToolbox:Resources:WnExplorerContextSelectMechanical}" Command="{Binding SelectJoinedGridsCommand}" CommandParameter="{x:Static support:GridConnectionType.Mechanical}" >
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=cube_molecule}" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{lex:Loc SEToolbox:Resources:WnExplorerContextSelectConnector}" Command="{Binding SelectJoinedGridsCommand}" CommandParameter="{x:Static support:GridConnectionType.ConnectorLock}" >
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=cube_molecule}" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{lex:Loc SEToolbox:Resources:WnExplorerContextSelectMechanicalConnector}"  Command="{Binding SelectJoinedGridsCommand}" CommandParameter="{x:Static support:GridConnectionType.ConnectorLock_Mechanical}" >
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=cube_molecule}" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                        </MenuItem.Items>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Command="{Binding GroupMoveCommand}" Header="{lex:Loc WnExplorerMnuSelectionMove}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=fit_to_size}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Command="{Binding RepairShipsCommand}" Header="{lex:Loc WnExplorerMnuSelectionRepair}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=wrench}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Command="{Binding AnalyzeDependenciesCommand}" Header="Mod &amp; DLC Audit..." />
-                    <MenuItem Command="{Binding TrashCleanerCommand}" Header="Trash Cleaner..." />
-                    <MenuItem Command="{Binding SnapToPlanetCommand}" Header="Snap Above Nearest Planet (+150m)" />
-                    <MenuItem Command="{Binding GridCustomizerCommand}" Header="Grid Customizer (Skins / Scripts / PCU)..." />
-                    <MenuItem Command="{Binding Preview3DCommand}" Header="Interactive 3D Preview..." />
-                    <MenuItem Command="{Binding BlueprintBrowserCommand}" Header="Blueprint Library Browser..." />
-                    <Separator/>
-                    <MenuItem Command="{Binding UndoCommand}" Header="Undo" />
-                    <MenuItem Command="{Binding RedoCommand}" Header="Redo" />
-                    <MenuItem Command="{Binding ToggleDarkThemeCommand}" Header="Toggle Dark Theme" />
-                    <MenuItem Header="{lex:Loc WnExplorerMnuSelectionResetSpeed}" Command="{Binding ResetVelocityCommand}" ToolTip="{lex:Loc WnExplorerMnuSelectionResetSpeedTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=media_stop}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Command="{Binding RejoinShipCommand}" Header="{lex:Loc WnExplorerMnuSelectionRejoinShip}" ToolTip="{lex:Loc WnExplorerMnuSelectionRejoinShipTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=first_aid}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Command="{Binding JoinShipPartsCommand}" Header="{lex:Loc WnExplorerMnuSelectionMergeShip}" ToolTip="{lex:Loc WnExplorerMnuSelectionMergeShipTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=components}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuSelectionConvertToShip}" Command="{Binding ConvertToShipCommand}" ToolTip="{lex:Loc WnExplorerMnuSelectionConvertToShipTooltip}"/>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuSelectionConvertToStation}" Command="{Binding ConvertToStationCommand}" ToolTip="{lex:Loc WnExplorerMnuSelectionConvertToStationTooltip}"/>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuSelectionInertiaTensorOn}" Command="{Binding InertiaTensorOnCommand}" CommandParameter="{StaticResource True}" ToolTip="{lex:Loc WnExplorerMnuSelectionInertiaTensorOnTooltip}"/>
-                    <Separator/>
-                    <MenuItem Command="{Binding VoxelMergeCommand}" Header="{lex:Loc WnExplorerMnuSelectionMergeAsteroid}" ToolTip="{lex:Loc WnExplorerMnuSelectionMergeAsteroidTooltip}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=asteroid}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                </MenuItem>
-                <Separator Style="{StaticResource DockPanelSeparator}" />
-                <MenuItem Header="{lex:Loc WnExplorerMnuWorld}" Style="{StaticResource ToolBarTopMenuitem}">
-                    <MenuItem.Icon>
-                        <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=SpaceEngineers16}" />
-                    </MenuItem.Icon>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuWorldReportResource}" Command="{Binding WorldReportCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=document_pulse}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuWorldOpenFolder}" Command="{Binding OpenFolderCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=folder}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuWorldViewRaw}" Command="{Binding ViewSandboxCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=document_view}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuWorldViewSteam}" Command="{Binding OpenWorkshopCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=workshop16}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Header="{lex:Loc WnExplorerMnuWorldComponentList}" Command="{Binding OpenComponentListCommand}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=form_green_view}" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                </MenuItem>
-                <Separator Style="{StaticResource DockPanelSeparator}" />
-                <MenuItem HorizontalAlignment="Right" Header="{lex:Loc WnExplorerMnuOptions}" Style="{StaticResource ToolBarTopMenuitem}">
-                    <MenuItem.Icon>
-                        <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=help}"/>
-                    </MenuItem.Icon>
-                    <MenuItem Command="{Binding LanguageCommand}" Header="{lex:Loc WnExplorerMnuOptionsLanguages}" ItemsSource="{Binding Languages}">
-                        <MenuItem.Resources>
-                            <Image x:Shared="False" x:Key="MenuIcon" Width="16" Height="16" Source="{Binding ImageName, Converter={StaticResource ResourceToImageConverter}}"/>
-                        </MenuItem.Resources>
-                        <MenuItem.ItemContainerStyle>
-                            <Style TargetType="MenuItem">
-                                <Setter Property="Header" Value="{Binding Path=Name}"/>
-                                <Setter Property="Command" Value="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=MenuItem}, Path=DataContext.SetLanguageCommand}" />
-                                <Setter Property="CommandParameter" Value="{Binding Path=IetfLanguageTag}" />
-                                <Setter Property="Icon" Value="{StaticResource MenuIcon}"/>
-                            </Style>
-                        </MenuItem.ItemContainerStyle>
-                    </MenuItem>
-                    <MenuItem Command="{Binding OpenSettingsCommand}" Header="{lex:Loc WnExplorerMnuOptionsSettings}"/>
-                    <Separator/>
-                    <MenuItem Command="{Binding OpenDocumentationLinkCommand}" Header="{lex:Loc WnExplorerMnuOptionsDocumentation}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=book_open2}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Command="{Binding OpenSupportLinkCommand}" Header="{lex:Loc WnExplorerMnuOptionsSupport}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=message_edit}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Command="{Binding OpenUpdatesLinkCommand}" Header="{lex:Loc WnExplorerMnuOptionsUpdates}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=server_to_client}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator/>
-                    <MenuItem Command="{Binding AboutCommand}" Header="{lex:Loc WnExplorerMnuOptionsAbout}">
-                        <MenuItem.Icon>
-                            <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=about}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                </MenuItem>
-            </Menu>
-            <!-- Industrial Vector Command Bar + Filter Pills -->
+                </Menu>
+
+                <ui:Button Grid.Column="1"
+                           Click="CommandPaletteButton_Click"
+                           Content="Commands (Ctrl+K)"
+                           Icon="{ui:SymbolIcon Search24}"
+                           Appearance="Secondary"
+                           Padding="10,3"
+                           Margin="0,2,10,2"
+                           ToolTip="Open Command Palette (Ctrl+K)" />
+            </Grid>
+
+            <!-- Contextual Quick-Action Bar + Filter Pills -->
             <Border BorderBrush="#2C3340" BorderThickness="0,1,0,1" Padding="10,6" Background="#151922">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -344,14 +193,40 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:Button Command="{Binding OpenCommand}" Icon="{ui:SymbolIcon FolderOpen24}" Content="Open" Margin="0,0,6,0" Appearance="Secondary" />
-                        <ui:Button Command="{Binding SaveCommand}" Icon="{ui:SymbolIcon Save24}" Content="Save" Margin="0,0,6,0" Appearance="Secondary" />
-                        <ui:Button Command="{Binding UndoCommand}" Icon="{ui:SymbolIcon ArrowUndo24}" Content="Undo" Margin="0,0,4,0" Appearance="Secondary" />
-                        <ui:Button Command="{Binding RedoCommand}" Icon="{ui:SymbolIcon ArrowRedo24}" Content="Redo" Margin="0,0,10,0" Appearance="Secondary" />
-                        <ui:Button Command="{Binding BlueprintBrowserCommand}" Icon="{ui:SymbolIcon Grid24}" Content="Blueprints" Margin="0,0,6,0" Appearance="Secondary" />
-                        <ui:Button Command="{Binding AnalyzeDependenciesCommand}" Icon="{ui:SymbolIcon ShieldCheckmark24}" Content="Mod/DLC Audit" Margin="0,0,6,0" Appearance="Secondary" />
-                        <ui:Button Command="{Binding TrashCleanerCommand}" Icon="{ui:SymbolIcon Delete24}" Content="Trash Cleaner" Margin="0,0,6,0" Appearance="Secondary" />
-                        <ui:Button Command="{Binding SnapToPlanetCommand}" Icon="{ui:SymbolIcon Globe24}" Content="Snap Planet" Margin="0,0,6,0" Appearance="Secondary" />
+                        <ui:Button Command="{Binding OpenCommand}" Icon="{ui:SymbolIcon FolderOpen24}" Content="Open" Margin="0,0,6,0" Appearance="Secondary" ToolTip="Open World (Ctrl+O)" />
+                        <ui:Button Command="{Binding SaveCommand}" Icon="{ui:SymbolIcon Save24}" Content="Save" Margin="0,0,6,0" Appearance="Secondary" ToolTip="Save World (Ctrl+S)" />
+                        <ui:Button Command="{Binding UndoCommand}" Icon="{ui:SymbolIcon ArrowUndo24}" Content="Undo" Margin="0,0,4,0" Appearance="Secondary" ToolTip="Undo (Ctrl+Z)" />
+                        <ui:Button Command="{Binding RedoCommand}" Icon="{ui:SymbolIcon ArrowRedo24}" Content="Redo" Margin="0,0,10,0" Appearance="Secondary" ToolTip="Redo (Ctrl+Y)" />
+                        <ui:Button Command="{Binding BlueprintBrowserCommand}" Icon="{ui:SymbolIcon Grid24}" Content="Blueprints" Margin="0,0,6,0" Appearance="Secondary" ToolTip="Blueprint Library (Ctrl+B)" />
+
+                        <!-- Contextual: Visible when 1+ entities selected -->
+                        <Border Width="1" Height="20" Background="#2C3340" Margin="4,0,8,0"
+                                Visibility="{Binding HasSelection, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <ui:Button Command="{Binding CopyObjectGpsCommand}" Icon="{ui:SymbolIcon Location24}" Content="Copy GPS" Margin="0,0,6,0" Appearance="Secondary"
+                                   ToolTip="Copy GPS (Ctrl+G)"
+                                   Visibility="{Binding HasSelection, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <ui:Button Command="{Binding GroupMoveCommand}" Icon="{ui:SymbolIcon ArrowMove24}" Content="Move" Margin="0,0,6,0" Appearance="Secondary"
+                                   ToolTip="Group Move (Ctrl+M)"
+                                   Visibility="{Binding HasSelection, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <!-- Contextual: Visible when CubeGrid(s) selected -->
+                        <ui:Button Command="{Binding RepairShipsCommand}" Icon="{ui:SymbolIcon Wrench24}" Content="Repair" Margin="0,0,6,0" Appearance="Secondary"
+                                   ToolTip="Repair Selected Ships (Ctrl+Shift+R)"
+                                   Visibility="{Binding HasCubeGridSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <ui:Button Command="{Binding SnapToPlanetCommand}" Icon="{ui:SymbolIcon Globe24}" Content="Snap Planet" Margin="0,0,6,0" Appearance="Secondary"
+                                   ToolTip="Snap Above Nearest Planet +150m (Ctrl+Shift+P)"
+                                   Visibility="{Binding HasCubeGridSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <ui:Button Command="{Binding ResetVelocityCommand}" Icon="{ui:SymbolIcon Stop24}" Content="Stop" Margin="0,0,6,0" Appearance="Secondary"
+                                   ToolTip="Reset Velocity to Zero"
+                                   Visibility="{Binding HasCubeGridSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <!-- Contextual: Visible when 2 Voxels selected -->
+                        <ui:Button Command="{Binding VoxelMergeCommand}" Icon="{ui:SymbolIcon Merge24}" Content="Merge Asteroids" Margin="0,0,6,0" Appearance="Secondary"
+                                   Visibility="{Binding IsMultiVoxelSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <ui:Button Command="{Binding DeleteObjectCommand}" Icon="{ui:SymbolIcon Delete24}" Content="Delete" Margin="0,0,6,0" Appearance="Secondary"
+                                   ToolTip="Delete Selected (Del)"
+                                   Visibility="{Binding HasSelection, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </WrapPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <RadioButton Content="All" Style="{StaticResource FilterPillRadioStyle}" IsChecked="True" Command="{Binding SetEntityFilterCommand}" CommandParameter="All" />
@@ -380,7 +255,8 @@
                         </Grid.RowDefinitions>
                         <Border Grid.Row="0" Background="#F59E0B" CornerRadius="6,6,0,0" />
                         <Border Grid.Row="1" Background="#131720" BorderBrush="#2C3340" BorderThickness="0,0,0,1" Padding="8,6">
-                            <ui:TextBox PlaceholderText="Filter entities by name..."
+                            <ui:TextBox x:Name="EntitySearchBox"
+                                        PlaceholderText="Filter entities by name... (Ctrl+F)"
                                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
                                         ClearButtonEnabled="True" />
                         </Border>
@@ -493,8 +369,44 @@
                 </Border>
                 <GridSplitter Grid.Column="1" VerticalAlignment="Stretch" HorizontalAlignment="Center" Width="8" Background="Transparent"/>
                 <Border Grid.Column="2" Background="#171B24" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6">
-                    <TabControl Background="Transparent" BorderThickness="0">
-                        <TabItem Header="Inspector" Style="{StaticResource IndustrialTabItemStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Persistent Entity Summary Banner (Always visible across tabs) -->
+                        <Border Grid.Row="0" Background="#12151C" BorderBrush="#2C3340" BorderThickness="0,0,0,1" Padding="12,8" CornerRadius="6,6,0,0"
+                                Visibility="{Binding HasSelection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="#F59E0B" CornerRadius="3" Padding="6,2" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SelectedStructure.ClassType, Converter={StaticResource EnumToResouceConverter}, FallbackValue='Selection'}"
+                                                   Foreground="#11141B" FontWeight="Bold" FontSize="11" />
+                                    </Border>
+                                    <TextBlock Text="{Binding SelectedStructure.DisplayName, FallbackValue='Multiple Selected'}"
+                                               FontSize="15" FontWeight="SemiBold" Foreground="#F3F4F6" VerticalAlignment="Center" Margin="0,0,12,0"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="320" />
+                                    <TextBlock Text="{Binding SelectedStructure.BlockCount, StringFormat='Blocks: {0:#,##0}'}"
+                                               Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding SelectedStructure.Mass, StringFormat='Mass: {0:#,##0.00} kg'}"
+                                               Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding SelectedStructure.PlayerDistance, Converter={StaticResource DistanceConverter}, StringFormat='Dist: {0}'}"
+                                               Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Ctrl+1/2/3 Tabs" Foreground="#6B7280" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ui:Button Command="{Binding CopyObjectGpsCommand}" Content="Copy GPS" Icon="{ui:SymbolIcon Location24}" Appearance="Secondary" Padding="8,4" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <TabControl x:Name="WorkspaceTabs" Grid.Row="1" Background="Transparent" BorderThickness="0">
+                        <TabItem Header="Inspector (Ctrl+1)" Style="{StaticResource IndustrialTabItemStyle}">
                             <Grid Margin="8">
                                 <ContentControl Content="{Binding SelectedStructure}">
                                     <ContentControl.Resources>
@@ -547,7 +459,7 @@
                                 </ContentControl>
                             </Grid>
                         </TabItem>
-                        <TabItem Header="3D Preview" Style="{StaticResource IndustrialTabItemStyle}">
+                        <TabItem Header="3D Preview (Ctrl+2)" Style="{StaticResource IndustrialTabItemStyle}">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
@@ -571,15 +483,16 @@
                                 </Border>
                             </Grid>
                         </TabItem>
-                        <TabItem Header="Customizer" Style="{StaticResource IndustrialTabItemStyle}">
+                        <TabItem Header="Customizer (Ctrl+3)" Style="{StaticResource IndustrialTabItemStyle}">
                             <StackPanel Margin="20" MaxWidth="460" HorizontalAlignment="Left">
                                 <TextBlock Text="Grid Customizer &amp; Diagnostics" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
                                 <TextBlock Text="Bulk-apply Armor Skins, edit Programmable Block C# scripts, edit LCD text, and inspect per-owner PCU." TextWrapping="Wrap" Foreground="#8A96A8" Margin="0,0,0,16" />
-                                <ui:Button Content="Open Grid Customizer" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding GridCustomizerCommand}" Appearance="Primary" Margin="0,0,0,10" />
+                                <ui:Button Content="Open Grid Customizer (Ctrl+Shift+C)" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding GridCustomizerCommand}" Appearance="Primary" Margin="0,0,0,10" />
                                 <ui:Button Content="Open Standalone 3D Window" Icon="{ui:SymbolIcon Cube24}" Command="{Binding Preview3DCommand}" Appearance="Secondary" />
                             </StackPanel>
                         </TabItem>
                     </TabControl>
+                    </Grid>
                 </Border>
         </Grid>
 
