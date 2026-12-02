@@ -95,6 +95,43 @@
                     <ui:Button Content="Spawn Floating Item Near Player" Icon="{ui:SymbolIcon Add24}" Click="CreateFloating_Click" Appearance="Primary" HorizontalAlignment="Left" />
                 </StackPanel>
             </TabItem>
+
+            <!-- Tab 4: Import Image (Pixel Art Grid) -->
+            <TabItem Header="Import Image">
+                <StackPanel Margin="12" MaxWidth="460" HorizontalAlignment="Left">
+                    <TextBlock Text="Convert a PNG, JPG, or BMP image into a colored armor CubeGrid near the player."
+                               Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="Max Size (blocks):" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ui:TextBox x:Name="ImageMaxSizeBox" Text="48" Width="80" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <CheckBox x:Name="ImageLargeGridChk" Content="Large Grid" IsChecked="False" Foreground="#E8EDF5" Margin="0,0,14,0" />
+                        <CheckBox x:Name="ImageHeavyArmorChk" Content="Heavy Armor" IsChecked="False" Foreground="#E8EDF5" />
+                    </StackPanel>
+                    <ui:Button Content="Browse &amp; Import Image..." Icon="{ui:SymbolIcon Image24}" Click="ImportImage_Click" Appearance="Primary" HorizontalAlignment="Left" />
+                </StackPanel>
+            </TabItem>
+
+            <!-- Tab 5: Import 3D Model / Voxel -->
+            <TabItem Header="Import 3D / Voxel">
+                <StackPanel Margin="12" MaxWidth="480" HorizontalAlignment="Left">
+                    <TextBlock Text="Voxelize a 3D mesh (.obj or .stl) into an armor CubeGrid, or import a .vx2 asteroid file."
+                               Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="Max Model Size (blocks):" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ui:TextBox x:Name="ModelMaxSizeBox" Text="32" Width="80" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <CheckBox x:Name="ModelLargeGridChk" Content="Large Grid" IsChecked="True" Foreground="#E8EDF5" Margin="0,0,14,0" />
+                        <CheckBox x:Name="ModelHeavyArmorChk" Content="Heavy Armor" IsChecked="False" Foreground="#E8EDF5" />
+                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal">
+                        <ui:Button Content="Import 3D Model (.obj / .stl)..." Icon="{ui:SymbolIcon Cube24}" Click="Import3DModel_Click" Appearance="Primary" Margin="0,0,8,8" />
+                        <ui:Button Content="Import Voxel (.vx2)..." Icon="{ui:SymbolIcon Globe24}" Click="ImportVoxel_Click" Appearance="Secondary" Margin="0,0,8,8" />
+                    </WrapPanel>
+                </StackPanel>
+            </TabItem>
         </TabControl>
 
         <Border Grid.Row="2" Background="#151922" BorderBrush="#2C3340" BorderThickness="0,1,0,0" Padding="12,8">

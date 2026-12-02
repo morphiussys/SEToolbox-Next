@@ -1183,5 +1183,55 @@ namespace SEToolbox.Core.Kernel
             IsModified = true;
             return true;
         }
+
+        // --- 3D / Voxel / Image Importers ---
+
+        public Task<int> ImportImageAsGridAsync(string imagePath, int maxDimension, bool largeGrid, bool heavyArmor, CancellationToken ct = default)
+        {
+            if (!IsWorldLoaded) throw new InvalidOperationException("Load a world first.");
+            return Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var grid = SeImporters.ImportImageAsGrid(imagePath, maxDimension, largeGrid, heavyArmor, PlayerPosition + new Vector3D(0, 0, -50));
+                if (grid.CubeBlocks == null || grid.CubeBlocks.Count == 0) return 0;
+
+                _undoManager.Execute(new DelegateUndoAction(
+                    $"Import image {grid.DisplayName}",
+                    () => _sector.SectorObjects.Add(grid),
+                    () => _sector.SectorObjects.Remove(grid)));
+                IsModified = true;
+                return grid.CubeBlocks.Count;
+            }, ct);
+        }
+
+        public Task<int> Import3DModelAsGridAsync(string modelPath, int maxDimension, bool largeGrid, bool heavyArmor, CancellationToken ct = default)
+        {
+            if (!IsWorldLoaded) throw new InvalidOperationException("Load a world first.");
+            return Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var grid = SeImporters.Import3DModelAsGrid(modelPath, maxDimension, largeGrid, heavyArmor, PlayerPosition + new Vector3D(0, 0, -50));
+                if (grid.CubeBlocks == null || grid.CubeBlocks.Count == 0) return 0;
+
+                _undoManager.Execute(new DelegateUndoAction(
+                    $"Import 3D model {grid.DisplayName}",
+                    () => _sector.SectorObjects.Add(grid),
+                    () => _sector.SectorObjects.Remove(grid)));
+                IsModified = true;
+                return grid.CubeBlocks.Count;
+            }, ct);
+        }
+
+        public string ImportVoxelFile(string vx2Path)
+        {
+            if (!IsWorldLoaded) throw new InvalidOperationException("Load a world first.");
+            var voxel = SeImporters.ImportVoxelFile(vx2Path, ActiveWorld.DirectoryPath, PlayerPosition + new Vector3D(0, 0, -120));
+            _undoManager.Execute(new DelegateUndoAction(
+                $"Import voxel {voxel.StorageName}",
+                () => _sector.SectorObjects.Add(voxel),
+                () => _sector.SectorObjects.Remove(voxel)));
+            IsModified = true;
+            return voxel.StorageName;
+        }
     }
 }

@@ -139,5 +139,66 @@ namespace SEToolbox.Studio
         }
 
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+        private async void ImportImage_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dlg = new OpenFileDialog { Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp" };
+                if (dlg.ShowDialog() != true) return;
+
+                if (!int.TryParse(ImageMaxSizeBox.Text, out int maxDim)) maxDim = 48;
+                bool large = ImageLargeGridChk.IsChecked == true;
+                bool heavy = ImageHeavyArmorChk.IsChecked == true;
+
+                StatusText.Text = "Converting image to CubeGrid...";
+                int blocks = await _vm.Session.ImportImageAsGridAsync(dlg.FileName, maxDim, large, heavy);
+                _vm.NotifyWorldMutated($"Imported image grid ({blocks:#,##0} blocks).");
+                StatusText.Text = $"Imported image grid ({blocks:#,##0} blocks).";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Image import failed: {ex.Message}";
+            }
+        }
+
+        private async void Import3DModel_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dlg = new OpenFileDialog { Filter = "3D Models (*.obj;*.stl)|*.obj;*.stl" };
+                if (dlg.ShowDialog() != true) return;
+
+                if (!int.TryParse(ModelMaxSizeBox.Text, out int maxDim)) maxDim = 32;
+                bool large = ModelLargeGridChk.IsChecked == true;
+                bool heavy = ModelHeavyArmorChk.IsChecked == true;
+
+                StatusText.Text = "Voxelizing 3D model into CubeGrid...";
+                int blocks = await _vm.Session.Import3DModelAsGridAsync(dlg.FileName, maxDim, large, heavy);
+                _vm.NotifyWorldMutated($"Imported 3D model grid ({blocks:#,##0} blocks).");
+                StatusText.Text = $"Imported 3D model grid ({blocks:#,##0} blocks).";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"3D import failed: {ex.Message}";
+            }
+        }
+
+        private void ImportVoxel_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dlg = new OpenFileDialog { Filter = "Space Engineers Voxel (*.vx2)|*.vx2" };
+                if (dlg.ShowDialog() != true) return;
+
+                string storageName = _vm.Session.ImportVoxelFile(dlg.FileName);
+                _vm.NotifyWorldMutated($"Imported asteroid voxel '{storageName}'.");
+                StatusText.Text = $"Imported asteroid voxel '{storageName}'.";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Voxel import failed: {ex.Message}";
+            }
+        }
     }
 }
