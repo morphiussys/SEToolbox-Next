@@ -103,6 +103,7 @@ namespace SEToolbox.Core.Kernel
             {
                 progress?.Report("Initializing Space Engineers kernel...");
                 SeKernelHost.Initialize();
+                try { SeKernelHost.LoadDefinitions(); } catch { }
                 ct.ThrowIfCancellationRequested();
 
                 progress?.Report($"Reading {Path.GetFileName(world.SandboxPath)}...");
