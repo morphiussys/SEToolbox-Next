@@ -60,8 +60,31 @@ if ($IncludeGameDlls) {
 }
 
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+
+$readme = @"
+SEToolbox Studio ($Version) - Windows x64
+========================================
+
+Requirements:
+- Windows 10 / 11 (64-bit)
+- .NET Framework 4.8 (pre-installed on Windows 10/11)
+- Space Engineers installed locally (Steam/local install; no game DLLs are bundled)
+
+How to Run:
+1. Extract the entire zip to a folder (do not run directly from inside the zip).
+2. Launch SEToolbox.Studio.exe.
+3. If Windows SmartScreen appears, click "More info" -> "Run anyway".
+4. If Space Engineers is in a custom location, open Settings in the app and set the Bin64/Content paths.
+"@
+Set-Content -Path (Join-Path $stageDir "README.txt") -Value $readme -Encoding UTF8
+
 Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -Force
+
+$hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$shaFile = "$zipPath.sha256"
+Set-Content -Path $shaFile -Value "$hash  $(Split-Path -Leaf $zipPath)" -Encoding ASCII
 
 $zipSizeMb = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
 $fileCount = (Get-ChildItem $stageDir -File).Count
 Write-Host "Packaged $fileCount files -> $zipPath ($zipSizeMb MB)" -ForegroundColor Green
+Write-Host "SHA256: $hash -> $shaFile" -ForegroundColor Gray
