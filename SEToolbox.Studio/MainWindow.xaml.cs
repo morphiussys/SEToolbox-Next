@@ -50,11 +50,21 @@ namespace SEToolbox.Studio
                 OpenDiagnostics();
                 e.Handled = true;
             }
+            else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.E)
+            {
+                OpenImportExport();
+                e.Handled = true;
+            }
         }
 
         private void BlueprintsButton_Click(object sender, System.Windows.RoutedEventArgs e)
         {
             OpenBlueprints();
+        }
+
+        private void ImportExportButton_Click(object sender, System.Windows.RoutedEventArgs e)
+        {
+            OpenImportExport();
         }
 
         private void DiagnosticsButton_Click(object sender, System.Windows.RoutedEventArgs e)
@@ -65,6 +75,17 @@ namespace SEToolbox.Studio
         private void OpenBlueprints()
         {
             var win = new BlueprintWindow(_viewModel) { Owner = this };
+            win.ShowDialog();
+        }
+
+        private void OpenImportExport()
+        {
+            if (!_viewModel.Session.IsWorldLoaded)
+            {
+                _viewModel.StatusText = "Load a world first to Import, Export, or Create.";
+                return;
+            }
+            var win = new ImportExportWindow(_viewModel) { Owner = this };
             win.ShowDialog();
         }
 

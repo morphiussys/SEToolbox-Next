@@ -36,6 +36,7 @@
                     <ui:Button Content="Undo" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}" Appearance="Secondary" Margin="0,0,4,0" />
                     <ui:Button Content="Redo" Icon="{ui:SymbolIcon ArrowRedo24}" Command="{Binding RedoCommand}" Appearance="Secondary" Margin="0,0,8,0" />
                     <ui:Button Content="Blueprints (Ctrl+B)" Icon="{ui:SymbolIcon Grid24}" Click="BlueprintsButton_Click" Appearance="Secondary" Margin="0,0,6,0" />
+                    <ui:Button Content="Import / Export (Ctrl+Shift+E)" Icon="{ui:SymbolIcon ArrowSwap24}" Click="ImportExportButton_Click" Appearance="Secondary" Margin="0,0,6,0" />
                     <ui:Button Content="World Tools (Ctrl+Shift+D)" Icon="{ui:SymbolIcon ShieldCheckmark24}" Click="DiagnosticsButton_Click" Appearance="Secondary" Margin="0,0,10,0" />
                 </StackPanel>
 

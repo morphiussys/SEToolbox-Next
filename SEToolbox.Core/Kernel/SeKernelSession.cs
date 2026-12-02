@@ -757,5 +757,210 @@ namespace SEToolbox.Core.Kernel
                 return report;
             }, ct);
         }
+
+        // --- Import / Export / Creation ---
+
+        private static MyObjectBuilder_CubeGrid CloneGrid(MyObjectBuilder_CubeGrid source, bool stripOwner)
+        {
+            var xml = SpaceEngineersApi.Serialize<MyObjectBuilder_CubeGrid>(source);
+            var copy = SpaceEngineersApi.Deserialize<MyObjectBuilder_CubeGrid>(xml);
+            copy.EntityId = SpaceEngineersApi.GenerateEntityId(VRage.MyEntityIdentifier.ID_OBJECT_TYPE.ENTITY);
+            if (copy.CubeBlocks != null)
+            {
+                foreach (var b in copy.CubeBlocks)
+                {
+                    if (b.EntityId != 0)
+                        b.EntityId = SpaceEngineersApi.GenerateEntityId(VRage.MyEntityIdentifier.ID_OBJECT_TYPE.ENTITY);
+                    if (stripOwner)
+                    {
+                        b.Owner = 0;
+                        b.BuiltBy = 0;
+                    }
+                }
+            }
+            return copy;
+        }
+
+        public string ExportBlueprint(long gridEntityId, string blueprintName)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid == null) throw new InvalidOperationException("Select a CubeGrid to export as a Blueprint.");
+
+            SeKernelHost.Initialize();
+            string safeName = string.IsNullOrWhiteSpace(blueprintName) ? (grid.DisplayName ?? "Blueprint") : blueprintName.Trim();
+            foreach (char c in Path.GetInvalidFileNameChars())
+                safeName = safeName.Replace(c, '_');
+
+            string dir = Path.Combine(SeKernelHost.UserDataPath, "Blueprints", "local", safeName);
+            Directory.CreateDirectory(dir);
+            string bpPath = Path.Combine(dir, "bp.sbc");
+
+            var copy = CloneGrid(grid, stripOwner: true);
+            var bp = new MyObjectBuilder_ShipBlueprintDefinition
+            {
+                Id = new SerializableDefinitionId(typeof(MyObjectBuilder_ShipBlueprintDefinition), safeName),
+                DisplayName = safeName,
+                CubeGrids = new[] { copy }
+            };
+            var defs = new MyObjectBuilder_Definitions
+            {
+                ShipBlueprints = new[] { bp }
+            };
+
+            SpaceEngineersApi.WriteSpaceEngineersFile(defs, bpPath);
+            BlueprintLibraryService.ClearCache();
+            return bpPath;
+        }
+
+        public void ExportPrefab(long gridEntityId, string filePath, bool stripOwner = true)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid == null) throw new InvalidOperationException("Select a CubeGrid to export as a Prefab.");
+
+            var copy = CloneGrid(grid, stripOwner);
+            var name = Path.GetFileNameWithoutExtension(filePath);
+            var prefab = new MyObjectBuilder_PrefabDefinition
+            {
+                Id = new SerializableDefinitionId(typeof(MyObjectBuilder_PrefabDefinition), name),
+                CubeGrids = new[] { copy }
+            };
+            var defs = new MyObjectBuilder_Definitions { Prefabs = new[] { prefab } };
+            SpaceEngineersApi.WriteSpaceEngineersFile(defs, filePath);
+        }
+
+        public void ExportSpawnGroup(long gridEntityId, string filePath, bool stripOwner = true)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid == null) throw new InvalidOperationException("Select a CubeGrid to export as a Spawn Group.");
+
+            var name = Path.GetFileNameWithoutExtension(filePath);
+            string prefabFile = Path.Combine(Path.GetDirectoryName(filePath) ?? string.Empty, name + "_Prefab.sbc");
+            ExportPrefab(gridEntityId, prefabFile, stripOwner);
+
+            var sg = new MyObjectBuilder_SpawnGroupDefinition
+            {
+                Id = new SerializableDefinitionId(typeof(MyObjectBuilder_SpawnGroupDefinition), name),
+                Frequency = 1.0f,
+                IsEncounter = true,
+                Prefabs = new[]
+                {
+                    new MyObjectBuilder_SpawnGroupDefinition.SpawnGroupPrefab
+                    {
+                        SubtypeId = name,
+                        Position = Vector3.Zero,
+                        Speed = 0f
+                    }
+                }
+            };
+            var defs = new MyObjectBuilder_Definitions { SpawnGroups = new[] { sg } };
+            SpaceEngineersApi.WriteSpaceEngineersFile(defs, filePath);
+        }
+
+        public void ExportSandboxObject(long entityId, string filePath, bool stripOwner = false)
+        {
+            var entity = FindEntity(entityId);
+            if (entity == null) throw new InvalidOperationException("Select an entity to export.");
+
+            if (entity is MyObjectBuilder_CubeGrid grid)
+            {
+                var copy = CloneGrid(grid, stripOwner);
+                SpaceEngineersApi.WriteSpaceEngineersFile(copy, filePath);
+            }
+            else
+            {
+                SpaceEngineersApi.WriteSpaceEngineersFile(entity, filePath);
+            }
+        }
+
+        public int ImportSandboxFile(string filePath)
+        {
+            if (!IsWorldLoaded || string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+                return 0;
+
+            var pos = PlayerPosition + new Vector3D(0, 0, -50);
+            int added = 0;
+
+            if (SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_Definitions>(filePath, out var defs, out _, out _))
+            {
+                var grids = defs.ShipBlueprints?.SelectMany(b => b.CubeGrids ?? Array.Empty<MyObjectBuilder_CubeGrid>()).ToList()
+                    ?? defs.Prefabs?.SelectMany(p => p.CubeGrids ?? Array.Empty<MyObjectBuilder_CubeGrid>()).ToList();
+
+                if (grids != null && grids.Count > 0)
+                {
+                    foreach (var g in grids)
+                    {
+                        var copy = CloneGrid(g, stripOwner: false);
+                        copy.PositionAndOrientation = new VRage.MyPositionAndOrientation(pos, Vector3.Forward, Vector3.Up);
+                        _sector.SectorObjects.Add(copy);
+                        pos += new Vector3D(0, 20, 0);
+                        added++;
+                    }
+                }
+            }
+            else if (SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_CubeGrid>(filePath, out var grid, out _, out _))
+            {
+                var copy = CloneGrid(grid, stripOwner: false);
+                copy.PositionAndOrientation = new VRage.MyPositionAndOrientation(pos, Vector3.Forward, Vector3.Up);
+                _sector.SectorObjects.Add(copy);
+                added = 1;
+            }
+            else if (SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_FloatingObject>(filePath, out var fl, out _, out _))
+            {
+                fl.EntityId = SpaceEngineersApi.GenerateEntityId(VRage.MyEntityIdentifier.ID_OBJECT_TYPE.ENTITY);
+                fl.PositionAndOrientation = new VRage.MyPositionAndOrientation(pos, Vector3.Forward, Vector3.Up);
+                _sector.SectorObjects.Add(fl);
+                added = 1;
+            }
+
+            if (added > 0) IsModified = true;
+            return added;
+        }
+
+        public long CreateFloatingObject(string itemCategory, string subtypeName, decimal amount)
+        {
+            if (!IsWorldLoaded) throw new InvalidOperationException("Load a world first.");
+            if (string.IsNullOrWhiteSpace(subtypeName)) throw new ArgumentException("Subtype name is required.");
+
+            MyObjectBuilder_PhysicalObject content;
+            switch (itemCategory)
+            {
+                case "Ore":
+                    content = new MyObjectBuilder_Ore { SubtypeName = subtypeName.Trim() };
+                    break;
+                case "Ingot":
+                    content = new MyObjectBuilder_Ingot { SubtypeName = subtypeName.Trim() };
+                    break;
+                case "AmmoMagazine":
+                    content = new MyObjectBuilder_AmmoMagazine { SubtypeName = subtypeName.Trim() };
+                    break;
+                case "PhysicalGunObject":
+                    content = new MyObjectBuilder_PhysicalGunObject { SubtypeName = subtypeName.Trim() };
+                    break;
+                default:
+                    content = new MyObjectBuilder_Component { SubtypeName = subtypeName.Trim() };
+                    break;
+            }
+
+            var pos = PlayerPosition + new Vector3D(0, 0, -5);
+            var floating = new MyObjectBuilder_FloatingObject
+            {
+                EntityId = SpaceEngineersApi.GenerateEntityId(VRage.MyEntityIdentifier.ID_OBJECT_TYPE.ENTITY),
+                PersistentFlags = MyPersistentEntityFlags2.InScene | MyPersistentEntityFlags2.Enabled,
+                PositionAndOrientation = new VRage.MyPositionAndOrientation(pos, Vector3.Forward, Vector3.Up),
+                Item = new MyObjectBuilder_InventoryItem
+                {
+                    Amount = (VRage.MyFixedPoint)Math.Max(1m, amount),
+                    PhysicalContent = content
+                }
+            };
+
+            _sector.SectorObjects.Add(floating);
+            _undoManager.Execute(new DelegateUndoAction(
+                $"Create {subtypeName} x{amount}",
+                () => _sector.SectorObjects.Add(floating),
+                () => _sector.SectorObjects.Remove(floating)));
+            IsModified = true;
+            return floating.EntityId;
+        }
     }
 }
