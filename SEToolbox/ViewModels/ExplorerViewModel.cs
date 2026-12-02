@@ -1,4 +1,4 @@
-﻿namespace SEToolbox.ViewModels
+namespace SEToolbox.ViewModels
 {
     using Sandbox.Common.ObjectBuilders;
     using SEToolbox.Interfaces;
@@ -20,7 +20,6 @@
     using System.Linq;
     using System.Text;
     using System.Threading;
-    using System.Windows.Data;
     using System.Windows.Forms;
     using System.Windows.Input;
     using System.Windows.Shell;
@@ -51,11 +50,6 @@
 
         // If true, when adding new models to the collection, the new models will be highlighted as selected in the UI.
         private bool _selectNewStructure;
-        private string _searchQuery = string.Empty;
-        private string _entityTypeFilter = "All";
-        private System.Windows.Media.Media3D.Model3DGroup _selectedGridPreviewModel;
-        private string _selectedGridPreviewHeader = "Select a ship or station to preview in 3D";
-        private ICollectionView _structuresView;
 
         #endregion
 
@@ -85,12 +79,22 @@
             _dataModel = dataModel;
 
             Selections = new ObservableCollection<IStructureViewBase>();
-            Selections.CollectionChanged += (sender, e) => OnPropertyChanged(nameof(IsMultipleSelections));
+            Selections.CollectionChanged += (sender, e) =>
+            {
+                OnPropertyChanged(nameof(IsMultipleSelections));
+                RefreshInlinePreview();
+            };
 
             Structures = new ObservableCollection<IStructureViewBase>();
             foreach (var item in _dataModel.Structures)
             {
                 AddViewModel(item);
+            }
+
+            var view = System.Windows.Data.CollectionViewSource.GetDefaultView(Structures);
+            if (view != null)
+            {
+                view.Filter = FilterStructurePredicate;
             }
 
             UpdateLanguages();
@@ -214,7 +218,123 @@
 
         public ICommand ToggleDarkThemeCommand => new DelegateCommand(() => ThemeManager.SetDarkTheme(!ThemeManager.IsDarkThemeEnabled));
 
-        public ICommand SetEntityFilterCommand => new DelegateCommand<string>(f => EntityTypeFilter = string.IsNullOrEmpty(f) ? "All" : f);
+        private string _searchQuery = string.Empty;
+        private string _entityTypeFilter = "All";
+        private System.Windows.Media.Media3D.Model3DGroup _selectedGridPreviewModel;
+        private System.Windows.Media.Media3D.Point3DCollection _selectedGridWireframePoints;
+        private string _selectedGridHeaderText = "Select a Ship or Station to preview in 3D";
+
+        public string SearchQuery
+        {
+            get => _searchQuery;
+            set
+            {
+                if (_searchQuery != value)
+                {
+                    _searchQuery = value ?? string.Empty;
+                    OnPropertyChanged(nameof(SearchQuery));
+                    System.Windows.Data.CollectionViewSource.GetDefaultView(Structures)?.Refresh();
+                }
+            }
+        }
+
+        public string EntityTypeFilter
+        {
+            get => _entityTypeFilter;
+            set
+            {
+                if (_entityTypeFilter != value)
+                {
+                    _entityTypeFilter = value ?? "All";
+                    OnPropertyChanged(nameof(EntityTypeFilter));
+                    System.Windows.Data.CollectionViewSource.GetDefaultView(Structures)?.Refresh();
+                }
+            }
+        }
+
+        public ICommand SetEntityFilterCommand => new DelegateCommand<string>(filter =>
+        {
+            EntityTypeFilter = string.IsNullOrWhiteSpace(filter) ? "All" : filter;
+        });
+
+        public System.Windows.Media.Media3D.Model3DGroup SelectedGridPreviewModel
+        {
+            get => _selectedGridPreviewModel;
+            private set { _selectedGridPreviewModel = value; OnPropertyChanged(nameof(SelectedGridPreviewModel)); }
+        }
+
+        public System.Windows.Media.Media3D.Point3DCollection SelectedGridWireframePoints
+        {
+            get => _selectedGridWireframePoints;
+            private set { _selectedGridWireframePoints = value; OnPropertyChanged(nameof(SelectedGridWireframePoints)); }
+        }
+
+        public string SelectedGridHeaderText
+        {
+            get => _selectedGridHeaderText;
+            private set { _selectedGridHeaderText = value; OnPropertyChanged(nameof(SelectedGridHeaderText)); }
+        }
+
+        private bool FilterStructurePredicate(object obj)
+        {
+            if (!(obj is IStructureViewBase item))
+                return false;
+
+            if (!string.Equals(_entityTypeFilter, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                var ct = item.DataModel?.ClassType ?? ClassType.Unknown;
+                switch (_entityTypeFilter)
+                {
+                    case "Grids":
+                        if (ct != ClassType.LargeShip && ct != ClassType.SmallShip && ct != ClassType.LargeStation && ct != ClassType.SmallStation)
+                            return false;
+                        break;
+                    case "Planets":
+                        if (ct != ClassType.Planet)
+                            return false;
+                        break;
+                    case "Voxels":
+                        if (ct != ClassType.Voxel)
+                            return false;
+                        break;
+                    case "Players":
+                        if (ct != ClassType.Character)
+                            return false;
+                        break;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                string name = item.DataModel?.DisplayName ?? string.Empty;
+                string desc = item.DataModel?.Description ?? string.Empty;
+                if (name.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) < 0 &&
+                    desc.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) < 0)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private void RefreshInlinePreview()
+        {
+            var gridVm = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            var grid = gridVm?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
+            if (grid == null)
+            {
+                SelectedGridPreviewModel = null;
+                SelectedGridWireframePoints = null;
+                SelectedGridHeaderText = "Select a Ship or Station to preview in 3D";
+                return;
+            }
+
+            SelectedGridPreviewModel = GridMeshBuilder.BuildCubeGridModel(grid);
+            SelectedGridWireframePoints = GridMeshBuilder.BuildCubeGridWireframe(grid);
+            var bounds = GridMeshBuilder.ComputeGridBounds(grid);
+            int blocks = grid.CubeBlocks?.Count ?? 0;
+            string name = string.IsNullOrWhiteSpace(grid.DisplayName) ? "CubeGrid" : grid.DisplayName;
+            SelectedGridHeaderText = $"{name} ({grid.GridSizeEnum}) — {blocks:N0} cubes | {bounds.SizeX:0.#}m × {bounds.SizeY:0.#}m × {bounds.SizeZ:0.#}m";
+        }
 
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
@@ -277,110 +397,8 @@
                     if (_selectedStructure != null && !_ignoreUpdateSelection)
                         _selectedStructure.DataModel.InitializeAsync();
                     OnPropertyChanged(nameof(SelectedStructure));
-                    UpdateLive3DPreview();
                 }
             }
-        }
-
-        public string SearchQuery
-        {
-            get => _searchQuery;
-            set
-            {
-                if (_searchQuery != value)
-                {
-                    _searchQuery = value ?? string.Empty;
-                    OnPropertyChanged(nameof(SearchQuery));
-                    StructuresView?.Refresh();
-                }
-            }
-        }
-
-        public string EntityTypeFilter
-        {
-            get => _entityTypeFilter;
-            set
-            {
-                if (_entityTypeFilter != value)
-                {
-                    _entityTypeFilter = value ?? "All";
-                    OnPropertyChanged(nameof(EntityTypeFilter));
-                    StructuresView?.Refresh();
-                }
-            }
-        }
-
-        public ICollectionView StructuresView
-        {
-            get
-            {
-                if (_structuresView == null && Structures != null)
-                {
-                    _structuresView = CollectionViewSource.GetDefaultView(Structures);
-                    _structuresView.Filter = FilterStructureItem;
-                }
-                return _structuresView;
-            }
-        }
-
-        public System.Windows.Media.Media3D.Model3DGroup SelectedGridPreviewModel
-        {
-            get => _selectedGridPreviewModel;
-            private set { _selectedGridPreviewModel = value; OnPropertyChanged(nameof(SelectedGridPreviewModel)); }
-        }
-
-        public string SelectedGridPreviewHeader
-        {
-            get => _selectedGridPreviewHeader;
-            private set { _selectedGridPreviewHeader = value; OnPropertyChanged(nameof(SelectedGridPreviewHeader)); }
-        }
-
-        private bool FilterStructureItem(object obj)
-        {
-            if (!(obj is IStructureViewBase item) || item.DataModel == null)
-                return false;
-
-            if (!string.Equals(_entityTypeFilter, "All", StringComparison.OrdinalIgnoreCase))
-            {
-                var ct = item.DataModel.ClassType;
-                bool matchType =
-                    (_entityTypeFilter == "Grids" && (ct == ClassType.LargeShip || ct == ClassType.SmallShip || ct == ClassType.LargeStation || ct == ClassType.SmallStation)) ||
-                    (_entityTypeFilter == "Planets" && ct == ClassType.Planet) ||
-                    (_entityTypeFilter == "Voxels" && ct == ClassType.Voxel) ||
-                    (_entityTypeFilter == "Players" && ct == ClassType.Character);
-                if (!matchType)
-                    return false;
-            }
-
-            if (!string.IsNullOrWhiteSpace(_searchQuery))
-            {
-                bool matchName = item.DataModel.DisplayName != null && item.DataModel.DisplayName.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) >= 0;
-                bool matchDesc = item.DataModel.Description != null && item.DataModel.Description.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) >= 0;
-                if (!matchName && !matchDesc)
-                    return false;
-            }
-
-            return true;
-        }
-
-        private void UpdateLive3DPreview()
-        {
-            var gridVm = _selectedStructure as StructureCubeGridViewModel;
-            var grid = gridVm?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
-            if (grid == null)
-            {
-                SelectedGridPreviewModel = null;
-                SelectedGridPreviewHeader = _selectedStructure?.DataModel == null
-                    ? "Select a ship or station to preview in 3D"
-                    : $"{_selectedStructure.DataModel.DisplayName} ({_selectedStructure.DataModel.ClassType})";
-                return;
-            }
-
-            SelectedGridPreviewModel = GridMeshBuilder.BuildCubeGridModel(grid);
-            var bounds = GridMeshBuilder.ComputeGridBounds(grid);
-            int count = grid.CubeBlocks?.Count ?? 0;
-            string name = string.IsNullOrWhiteSpace(grid.DisplayName) ? "CubeGrid" : grid.DisplayName;
-            SelectedGridPreviewHeader = $"{name} · {count:N0} blocks · {bounds.SizeX:0.#}m × {bounds.SizeY:0.#}m × {bounds.SizeZ:0.#}m";
         }
 
         public ObservableCollection<IStructureViewBase> Selections

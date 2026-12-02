@@ -1,2 +1,13 @@
-2026-11-29 11:52:38.344 INFO  [1] - Starting.
-2026-11-29 11:52:38.364 INFO  [1] - World directory not found: 'C:\nonexistent'
+2026-11-29 20:56:27.338 INFO  [1] - Starting.
+2026-11-29 20:56:27.340 INFO  [1] - Loading settings.
+2026-11-29 20:56:27.356 DEBUG [1] - Showing splash screen.
+2026-11-29 20:56:27.592 INFO  [1] - Checking for updates.
+2026-11-29 20:56:28.186 DEBUG [1] - Configuring ServiceLocator.
+2026-11-29 20:56:28.274 DEBUG [1] - Initializing CoreToolbox.
+2026-11-29 20:56:29.067 INFO  [1] - Loading.
+2026-11-29 20:56:29.110 DEBUG [1] - Init MyTexts.
+2026-11-29 20:56:29.242 DEBUG [1] - Loading Space Engineers core.
+2026-11-29 20:56:29.242 DEBUG [1] - SetupBasicGameInfo
+2026-11-29 20:56:29.242 DEBUG [1] - CommonProgramStartup
+2026-11-29 20:56:29.243 DEBUG [1] - MyFileSystem init.
+2026-11-29 20:56:29.243 DEBUG [1] - Creating Steam service.

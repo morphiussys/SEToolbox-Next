@@ -66,10 +66,55 @@ namespace SEToolbox.Services
                 half++;
             }
 
-            var mat = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(110, 165, 225)));
+            var mat = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(42, 50, 66)));
             var model = new GeometryModel3D(mesh, mat) { BackMaterial = mat };
             group.Children.Add(model);
             return group;
+        }
+
+        public static Point3DCollection BuildCubeGridWireframe(MyObjectBuilder_CubeGrid grid, int maxBlocks = 4000)
+        {
+            var points = new Point3DCollection();
+            if (grid?.CubeBlocks == null || grid.CubeBlocks.Count == 0)
+                return points;
+
+            double cell = grid.GridSizeEnum == MyCubeSize.Large ? 2.5 : 0.5;
+            var bounds = ComputeGridBounds(grid);
+            double cx = bounds.X + bounds.SizeX * 0.5;
+            double cy = bounds.Y + bounds.SizeY * 0.5;
+            double cz = bounds.Z + bounds.SizeZ * 0.5;
+
+            int stride = Math.Max(1, grid.CubeBlocks.Count / maxBlocks);
+            for (int i = 0; i < grid.CubeBlocks.Count; i += stride)
+            {
+                var b = grid.CubeBlocks[i];
+                if (b == null) continue;
+                AddWireCube(points, b.Min.X * cell - cx, b.Min.Y * cell - cy, b.Min.Z * cell - cz, cell * 0.97);
+            }
+            return points;
+        }
+
+        private static void AddWireCube(Point3DCollection pts, double x, double y, double z, double s)
+        {
+            double x1 = x + s, y1 = y + s, z1 = z + s;
+            var p0 = new Point3D(x, y, z);
+            var p1 = new Point3D(x1, y, z);
+            var p2 = new Point3D(x1, y1, z);
+            var p3 = new Point3D(x, y1, z);
+            var p4 = new Point3D(x, y, z1);
+            var p5 = new Point3D(x1, y, z1);
+            var p6 = new Point3D(x1, y1, z1);
+            var p7 = new Point3D(x, y1, z1);
+
+            // Bottom face
+            pts.Add(p0); pts.Add(p1); pts.Add(p1); pts.Add(p2);
+            pts.Add(p2); pts.Add(p3); pts.Add(p3); pts.Add(p0);
+            // Top face
+            pts.Add(p4); pts.Add(p5); pts.Add(p5); pts.Add(p6);
+            pts.Add(p6); pts.Add(p7); pts.Add(p7); pts.Add(p4);
+            // Vertical edges
+            pts.Add(p0); pts.Add(p4); pts.Add(p1); pts.Add(p5);
+            pts.Add(p2); pts.Add(p6); pts.Add(p3); pts.Add(p7);
         }
 
         private static void AddCube(MeshGeometry3D mesh, double x, double y, double z, double size)

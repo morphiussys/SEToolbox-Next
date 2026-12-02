@@ -1,4 +1,4 @@
-﻿namespace SEToolbox.Views
+namespace SEToolbox.Views
 {
     using System;
     using System.Windows;
