@@ -198,6 +198,8 @@
 
         public ICommand Preview3DCommand => new DelegateCommand(Preview3DExecuted, () => Selections.OfType<StructureCubeGridViewModel>().Any());
 
+        public ICommand BlueprintBrowserCommand => new DelegateCommand(BlueprintBrowserExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
@@ -1210,6 +1212,19 @@
 
             var vm = new Preview3DViewModel(this, grid);
             _dialogService.ShowDialog<WindowPreview3D>(this, vm);
+        }
+
+        public void BlueprintBrowserExecuted()
+        {
+            string bpRoot = _dataModel.ActiveWorld?.DataPath?.BlueprintsPath;
+            var vm = new BlueprintBrowserViewModel(this, bpRoot);
+            _dialogService.ShowDialog<WindowBlueprintBrowser>(this, vm);
+            if (vm.ImportedGrids.Count > 0)
+            {
+                foreach (var g in vm.ImportedGrids)
+                    _dataModel.AddEntity(g);
+                IsModified = true;
+            }
         }
 
         public bool GroupMoveCanExecute()

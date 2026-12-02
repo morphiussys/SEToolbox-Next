@@ -1,0 +1,38 @@
+<Window x:Class="SEToolbox.Views.WindowBlueprintBrowser"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Blueprint Library Browser" Height="520" Width="780"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="240" Margin="0,0,16,0" />
+            <TextBlock Text="Target GPS:" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBox Text="{Binding TargetGpsText, UpdateSourceTrigger=PropertyChanged}" Width="340" />
+        </StackPanel>
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Blueprints}" SelectedItem="{Binding SelectedBlueprint}"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Blueprint Name" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="Grids" Binding="{Binding GridCount}" Width="70" />
+                <DataGridTextColumn Header="Blocks" Binding="{Binding BlockCount}" Width="85" />
+                <DataGridTextColumn Header="Est. PCU" Binding="{Binding TotalPcu}" Width="90" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="2" Text="{Binding StatusText}" Margin="0,8,0,0" Foreground="DimGray" />
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="Import into World" Command="{Binding ImportCommand}" Padding="12,5" Margin="0,0,8,0" />
+            <Button Content="Close" IsDefault="True" IsCancel="True" Padding="14,5" Click="CloseButton_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

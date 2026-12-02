@@ -206,6 +206,7 @@
                     <MenuItem Command="{Binding SnapToPlanetCommand}" Header="Snap Above Nearest Planet (+150m)" />
                     <MenuItem Command="{Binding GridCustomizerCommand}" Header="Grid Customizer (Skins / Scripts / PCU)..." />
                     <MenuItem Command="{Binding Preview3DCommand}" Header="Interactive 3D Preview..." />
+                    <MenuItem Command="{Binding BlueprintBrowserCommand}" Header="Blueprint Library Browser..." />
                     <MenuItem Header="{lex:Loc WnExplorerMnuSelectionResetSpeed}" Command="{Binding ResetVelocityCommand}" ToolTip="{lex:Loc WnExplorerMnuSelectionResetSpeedTooltip}">
                         <MenuItem.Icon>
                             <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=media_stop}" />
