@@ -97,13 +97,13 @@ namespace SEToolbox.Core.Kernel
                 ct.ThrowIfCancellationRequested();
 
                 progress?.Report($"Reading {Path.GetFileName(world.SandboxPath)}...");
-                if (!SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_Checkpoint>(world.SandboxPath, out var cp, out _, out _))
-                    throw new InvalidOperationException($"Failed to load checkpoint: {world.SandboxPath}");
+                if (!SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_Checkpoint>(world.SandboxPath, out var cp, out _, out var cpError))
+                    throw new InvalidOperationException($"Failed to load checkpoint: {world.SandboxPath}" + (string.IsNullOrEmpty(cpError) ? string.Empty : $" ({cpError})"));
 
                 ct.ThrowIfCancellationRequested();
                 progress?.Report($"Reading sector {Path.GetFileName(world.SectorPath)}...");
-                if (!SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_Sector>(world.SectorPath, out var sector, out _, out _))
-                    throw new InvalidOperationException($"Failed to load sector: {world.SectorPath}");
+                if (!SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_Sector>(world.SectorPath, out var sector, out _, out var sectorError))
+                    throw new InvalidOperationException($"Failed to load sector: {world.SectorPath}" + (string.IsNullOrEmpty(sectorError) ? string.Empty : $" ({sectorError})"));
 
                 _checkpoint = cp;
                 _sector = sector;

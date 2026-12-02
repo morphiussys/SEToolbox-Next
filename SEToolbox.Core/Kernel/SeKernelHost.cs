@@ -3,12 +3,21 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Serialization;
+using Sandbox;
 using Sandbox.Definitions;
+using Sandbox.Game;
 using Sandbox.Game.World;
 using SEToolbox.Interop;
+using SpaceEngineers.Game;
+using VRage;
+using VRage.Collections;
 using VRage.FileSystem;
 using VRage.Game;
+using VRage.Game.ObjectBuilder;
 using VRage.ObjectBuilders;
+using VRage.Plugins;
+using VRageRender;
 
 namespace SEToolbox.Core.Kernel
 {
@@ -46,7 +55,37 @@ namespace SEToolbox.Core.Kernel
                 MyFileSystem.Init(ContentPath, UserDataPath);
                 MyFileSystem.InitUserSpecific(null);
 
-                var platform = new ToolboxPlatform();
+                MyVRage.Init(new ToolboxPlatform());
+                MyVRage.Platform.Init();
+                ParallelTasks.Parallel.Scheduler = new ParallelTasks.PrioritizedScheduler(Math.Max(Environment.ProcessorCount / 2, 1), amd: true, setup: null);
+                MyRenderProxy.Initialize(new MyNullRender());
+
+                SpaceEngineersGame.SetupBasicGameInfo();
+                MySandboxGame.Config = new Sandbox.Engine.Utils.MyConfig("SpaceEngineers.cfg");
+                MySandboxGame.Config.Load();
+                SpaceEngineersGame.SetupPerGameSettings();
+                MyPerGameSettings.UpdateOrchestratorType = null;
+
+                MySandboxGame.Static = (MySandboxGame)FormatterServices.GetUninitializedObject(typeof(MySandboxGame));
+                var invokeDataType = typeof(MySandboxGame).GetNestedType("MyInvokeData", BindingFlags.NonPublic);
+                if (invokeDataType != null)
+                {
+                    var queueType = typeof(MyConcurrentQueue<>).MakeGenericType(invokeDataType);
+                    typeof(MySandboxGame).GetField("m_invokeQueue", BindingFlags.NonPublic | BindingFlags.Instance)
+                        ?.SetValue(MySandboxGame.Static, Activator.CreateInstance(queueType, 32));
+                    typeof(MySandboxGame).GetField("m_invokeQueueExecuting", BindingFlags.NonPublic | BindingFlags.Instance)
+                        ?.SetValue(MySandboxGame.Static, Activator.CreateInstance(queueType, 32));
+                }
+
+                MyPlugins.RegisterGameAssemblyFile(MyPerGameSettings.GameModAssembly);
+                if (MyPerGameSettings.GameModBaseObjBuildersAssembly != null)
+                    MyPlugins.RegisterBaseGameObjectBuildersAssemblyFile(MyPerGameSettings.GameModBaseObjBuildersAssembly);
+                MyPlugins.RegisterGameObjectBuildersAssemblyFile(MyPerGameSettings.GameModObjBuildersAssembly);
+                MyPlugins.RegisterSandboxAssemblyFile(MyPerGameSettings.SandboxAssembly);
+                MyPlugins.RegisterSandboxGameAssemblyFile(MyPerGameSettings.SandboxGameAssembly);
+                MyPlugins.Load();
+
+                MyGlobalTypeMetadata.Static.Init();
                 _initialized = true;
             }
         }
