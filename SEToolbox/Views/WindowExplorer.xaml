@@ -59,18 +59,12 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Row 0: Fluent Titlebar with Live Search -->
-        <Grid Grid.Row="0" Height="40" Background="#11141B">
-            <ui:TitleBar Title="SE Toolbox Next" ShowMaximize="True" ShowMinimize="True" ShowClose="True" Height="40">
-                <ui:TitleBar.Icon>
-                    <ui:ImageIcon Source="/SEToolbox;component/app.ico" Width="18" Height="18" />
-                </ui:TitleBar.Icon>
-            </ui:TitleBar>
-            <ui:TextBox Width="250" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,155,0"
-                        PlaceholderText="Search entities..."
-                        Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                        ClearButtonEnabled="True" />
-        </Grid>
+        <!-- Row 0: Fluent Titlebar -->
+        <ui:TitleBar Grid.Row="0" Title="SE Toolbox Next" ShowMaximize="True" ShowMinimize="True" ShowClose="True" Height="40" Background="#11141B">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="/SEToolbox;component/app.ico" Width="18" Height="18" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
 
         <!-- Row 1: Industrial Hazard Stripe Accent -->
         <Border Grid.Row="1" Background="{StaticResource HazardStripeBrush}" />
@@ -381,10 +375,16 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="3" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <Border Grid.Row="0" Background="#F59E0B" CornerRadius="6,6,0,0" />
-                        <controls:SortableListView Grid.Row="1" BorderThickness="0" Background="Transparent" DisplayMemberPath="ClassType" SelectionMode="Extended" DefaultSortColumn="DisplayName" ItemsSource="{Binding Structures}" SelectedValue="{Binding SelectedStructure, Mode=TwoWay}"
+                        <Border Grid.Row="1" Background="#131720" BorderBrush="#2C3340" BorderThickness="0,0,0,1" Padding="8,6">
+                            <ui:TextBox PlaceholderText="Filter entities by name..."
+                                        Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                        ClearButtonEnabled="True" />
+                        </Border>
+                        <controls:SortableListView Grid.Row="2" BorderThickness="0" Background="Transparent" DisplayMemberPath="ClassType" SelectionMode="Extended" DefaultSortColumn="DisplayName" ItemsSource="{Binding Structures}" SelectedValue="{Binding SelectedStructure, Mode=TwoWay}"
                             ColumnHeaderArrowUpTemplate="{StaticResource HeaderTemplateArrowUp}" ColumnHeaderArrowDownTemplate="{StaticResource HeaderTemplateArrowDown}">
                                 <ListView.Resources>
                                     <commands:Behaviors x:Key="dragBehavior" x:Shared="False">
