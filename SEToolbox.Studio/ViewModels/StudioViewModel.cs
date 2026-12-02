@@ -45,6 +45,7 @@ namespace SEToolbox.Studio.ViewModels
         private List<EntitySummary> _allEntities = new List<EntitySummary>();
         private List<CubeSummary> _allCubes = new List<CubeSummary>();
         private List<BlueprintEntry> _allBlueprints = new List<BlueprintEntry>();
+        private List<EntitySummary> _selectedEntities = new List<EntitySummary>();
 
         public ObservableCollection<WorldInfo> Worlds { get; } = new ObservableCollection<WorldInfo>();
         public ObservableCollection<EntitySummary> FilteredEntities { get; } = new ObservableCollection<EntitySummary>();
@@ -207,17 +208,32 @@ namespace SEToolbox.Studio.ViewModels
             set { _isBusy = value; OnPropertyChanged(); }
         }
 
-        public bool HasSelection => SelectedEntity != null;
-        public bool IsGridSelected => SelectedEntity != null &&
-            (SelectedEntity.Kind == EntityKind.LargeGrid ||
-             SelectedEntity.Kind == EntityKind.SmallGrid ||
-             SelectedEntity.Kind == EntityKind.Station);
-        public bool IsPlanetSelected => SelectedEntity?.Kind == EntityKind.Planet;
-        public bool IsVoxelSelected => SelectedEntity?.Kind == EntityKind.Voxel;
-        public bool IsCharacterSelected => SelectedEntity?.Kind == EntityKind.Character;
-        public bool IsFloatingSelected => SelectedEntity?.Kind == EntityKind.FloatingObject;
-        public bool IsMeteorSelected => SelectedEntity?.Kind == EntityKind.Meteor;
+        public bool HasSelection => _selectedEntities.Count > 0 || SelectedEntity != null;
+        public bool IsMultiSelected => _selectedEntities.Count > 1;
+        public bool IsSingleSelected => !IsMultiSelected && SelectedEntity != null;
+        public bool HasAnyGridSelected => _selectedEntities.Any(IsGridKind) || IsGridKind(SelectedEntity);
+        public string MultiSelectSummaryText =>
+            $"{_selectedEntities.Count} entities selected ({_selectedEntities.Count(IsGridKind)} grids, {_selectedEntities.Sum(e => e.BlockCount):#,##0} blocks)";
+
+        private static bool IsGridKind(EntitySummary e) =>
+            e != null && (e.Kind == EntityKind.LargeGrid || e.Kind == EntityKind.SmallGrid || e.Kind == EntityKind.Station);
+
+        public bool IsGridSelected => IsSingleSelected && IsGridKind(SelectedEntity);
+        public bool IsPlanetSelected => IsSingleSelected && SelectedEntity?.Kind == EntityKind.Planet;
+        public bool IsVoxelSelected => IsSingleSelected && SelectedEntity?.Kind == EntityKind.Voxel;
+        public bool IsCharacterSelected => IsSingleSelected && SelectedEntity?.Kind == EntityKind.Character;
+        public bool IsFloatingSelected => IsSingleSelected && SelectedEntity?.Kind == EntityKind.FloatingObject;
+        public bool IsMeteorSelected => IsSingleSelected && SelectedEntity?.Kind == EntityKind.Meteor;
         public bool IsModified => _session.IsModified;
+
+        private double _groupMoveX;
+        public double GroupMoveX { get => _groupMoveX; set { _groupMoveX = value; OnPropertyChanged(); } }
+
+        private double _groupMoveY;
+        public double GroupMoveY { get => _groupMoveY; set { _groupMoveY = value; OnPropertyChanged(); } }
+
+        private double _groupMoveZ;
+        public double GroupMoveZ { get => _groupMoveZ; set { _groupMoveZ = value; OnPropertyChanged(); } }
 
         public ICommand LoadWorldCommand { get; }
         public ICommand SaveWorldCommand { get; }
@@ -255,16 +271,18 @@ namespace SEToolbox.Studio.ViewModels
         public ICommand ApplySkinCommand { get; }
         public ICommand SavePbScriptCommand { get; }
         public ICommand SaveCustomDataCommand { get; }
+        public ICommand GroupMoveCommand { get; }
 
         public StudioViewModel()
         {
             LoadWorldCommand = new RelayCommand(async _ => await LoadSelectedWorldAsync(), _ => SelectedWorld != null && !IsBusy);
             SaveWorldCommand = new RelayCommand(async _ => await SaveWorldAsync(), _ => _session.IsWorldLoaded && !IsBusy);
             SetKindFilterCommand = new RelayCommand(p => KindFilter = p?.ToString() ?? "All");
-            RepairGridCommand = new RelayCommand(_ => RepairSelectedGrid(), _ => IsGridSelected);
-            StopGridCommand = new RelayCommand(_ => StopSelectedGrid(), _ => IsGridSelected);
+            RepairGridCommand = new RelayCommand(_ => RepairSelectedGrid(), _ => HasAnyGridSelected);
+            StopGridCommand = new RelayCommand(_ => StopSelectedGrid(), _ => HasAnyGridSelected);
             DeleteEntityCommand = new RelayCommand(_ => DeleteSelectedEntity(), _ => HasSelection);
             CopyGpsCommand = new RelayCommand(_ => CopySelectedGps(), _ => HasSelection);
+            GroupMoveCommand = new RelayCommand(_ => GroupMoveSelected(), _ => HasSelection);
             UndoCommand = new RelayCommand(_ => { if (_session.Undo()) RefreshAfterEdit("Undid last action."); }, _ => _session.CanUndo);
             RedoCommand = new RelayCommand(_ => { if (_session.Redo()) RefreshAfterEdit("Redid action."); }, _ => _session.CanRedo);
             ImportBlueprintCommand = new RelayCommand(_ => ImportSelectedBlueprint(), _ => _session.IsWorldLoaded && SelectedBlueprint != null);
@@ -295,6 +313,7 @@ namespace SEToolbox.Studio.ViewModels
 
         public async Task InitializeAsync()
         {
+            LoadSavedSettings();
             IsBusy = true;
             StatusText = "Scanning Space Engineers saves & blueprints...";
             try
@@ -444,33 +463,137 @@ namespace SEToolbox.Studio.ViewModels
 
         private void RepairSelectedGrid()
         {
-            if (SelectedEntity == null) return;
-            int repaired = _session.RepairGrid(SelectedEntity.EntityId);
-            StatusText = repaired > 0 ? $"Repaired {repaired:#,##0} block(s) on {SelectedEntity.DisplayName}." : "No damaged blocks found.";
+            var targets = (_selectedEntities.Count > 0 ? _selectedEntities : (SelectedEntity != null ? new List<EntitySummary> { SelectedEntity } : new List<EntitySummary>()))
+                .Where(IsGridKind).ToList();
+            if (targets.Count == 0) return;
+
+            int totalRepaired = 0;
+            foreach (var g in targets)
+                totalRepaired += _session.RepairGrid(g.EntityId);
+
+            StatusText = totalRepaired > 0 ? $"Repaired {totalRepaired:#,##0} block(s) across {targets.Count} grid(s)." : "No damaged blocks found.";
             OnPropertyChanged(nameof(IsModified));
-            _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+            if (SelectedEntity != null)
+                _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
         }
 
         private void StopSelectedGrid()
         {
-            if (SelectedEntity == null) return;
-            if (_session.ResetGridVelocity(SelectedEntity.EntityId))
-                RefreshAfterEdit($"Stopped {SelectedEntity.DisplayName}.");
+            var targets = (_selectedEntities.Count > 0 ? _selectedEntities : (SelectedEntity != null ? new List<EntitySummary> { SelectedEntity } : new List<EntitySummary>()))
+                .Where(IsGridKind).ToList();
+            if (targets.Count == 0) return;
+
+            int stopped = 0;
+            foreach (var g in targets)
+                if (_session.ResetGridVelocity(g.EntityId)) stopped++;
+
+            if (stopped > 0)
+                RefreshAfterEdit($"Stopped {stopped} grid(s).");
         }
 
         private void DeleteSelectedEntity()
         {
-            if (SelectedEntity == null) return;
-            var name = SelectedEntity.DisplayName;
-            if (_session.DeleteEntities(new[] { SelectedEntity.EntityId }) > 0)
-                RefreshAfterEdit($"Deleted {name}.");
+            var ids = _selectedEntities.Count > 0
+                ? _selectedEntities.Select(e => e.EntityId).ToList()
+                : (SelectedEntity != null ? new List<long> { SelectedEntity.EntityId } : new List<long>());
+            if (ids.Count == 0) return;
+
+            int removed = _session.DeleteEntities(ids);
+            if (removed > 0)
+                RefreshAfterEdit($"Deleted {removed} entity(s).");
         }
 
         private void CopySelectedGps()
         {
-            if (SelectedEntity == null || string.IsNullOrEmpty(SelectedEntity.GpsTag)) return;
-            Clipboard.SetText(SelectedEntity.GpsTag);
-            StatusText = $"Copied GPS: {SelectedEntity.GpsTag}";
+            var tags = (_selectedEntities.Count > 0 ? _selectedEntities : (SelectedEntity != null ? new List<EntitySummary> { SelectedEntity } : new List<EntitySummary>()))
+                .Select(e => e.GpsTag)
+                .Where(t => !string.IsNullOrEmpty(t))
+                .ToList();
+            if (tags.Count == 0) return;
+
+            var text = string.Join(Environment.NewLine, tags);
+            Clipboard.SetText(text);
+            StatusText = tags.Count == 1 ? $"Copied GPS: {tags[0]}" : $"Copied {tags.Count} GPS coordinates to clipboard.";
+        }
+
+        public void UpdateSelectedEntities(System.Collections.IList items)
+        {
+            _selectedEntities = items?.OfType<EntitySummary>().ToList() ?? new List<EntitySummary>();
+            OnPropertyChanged(nameof(HasSelection));
+            OnPropertyChanged(nameof(IsMultiSelected));
+            OnPropertyChanged(nameof(IsSingleSelected));
+            OnPropertyChanged(nameof(HasAnyGridSelected));
+            OnPropertyChanged(nameof(MultiSelectSummaryText));
+            OnPropertyChanged(nameof(IsGridSelected));
+            OnPropertyChanged(nameof(IsPlanetSelected));
+            OnPropertyChanged(nameof(IsVoxelSelected));
+            OnPropertyChanged(nameof(IsCharacterSelected));
+            OnPropertyChanged(nameof(IsFloatingSelected));
+            OnPropertyChanged(nameof(IsMeteorSelected));
+        }
+
+        private void GroupMoveSelected()
+        {
+            var ids = _selectedEntities.Count > 0
+                ? _selectedEntities.Select(e => e.EntityId).ToList()
+                : (SelectedEntity != null ? new List<long> { SelectedEntity.EntityId } : new List<long>());
+            if (ids.Count == 0) return;
+
+            int moved = _session.GroupMoveEntities(ids, GroupMoveX, GroupMoveY, GroupMoveZ);
+            if (moved > 0)
+            {
+                if (SelectedEntity != null)
+                    SelectedDetail = _session.GetEntityDetail(SelectedEntity.EntityId);
+                RefreshAfterEdit($"Moved {moved} entity(s) by ({GroupMoveX}, {GroupMoveY}, {GroupMoveZ}).");
+            }
+        }
+
+        public async Task LoadWorldFromFileAsync(string sandboxSbcPath)
+        {
+            try
+            {
+                var info = _session.CreateWorldInfoFromSandbox(sandboxSbcPath);
+                var existing = Worlds.FirstOrDefault(w => string.Equals(w.SandboxPath, info.SandboxPath, StringComparison.OrdinalIgnoreCase));
+                if (existing == null)
+                {
+                    Worlds.Insert(0, info);
+                    existing = info;
+                }
+                SelectedWorld = existing;
+                await LoadSelectedWorldAsync();
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"Browse load failed: {ex.Message}";
+            }
+        }
+
+        private static string SettingsFilePath => System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "SEToolbox",
+            "studio-settings.cfg");
+
+        public static void LoadSavedSettings()
+        {
+            try
+            {
+                if (!System.IO.File.Exists(SettingsFilePath)) return;
+                var lines = System.IO.File.ReadAllLines(SettingsFilePath);
+                string bin = lines.Length > 0 ? lines[0] : null;
+                string content = lines.Length > 1 ? lines[1] : null;
+                string userData = lines.Length > 2 ? lines[2] : null;
+                SeKernelHost.Configure(bin, content, userData);
+            }
+            catch { }
+        }
+
+        public async Task SaveAndReloadSettingsAsync(string binPath, string contentPath, string userDataPath)
+        {
+            var dir = System.IO.Path.GetDirectoryName(SettingsFilePath);
+            if (!string.IsNullOrEmpty(dir)) System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllLines(SettingsFilePath, new[] { binPath ?? "", contentPath ?? "", userDataPath ?? "" });
+            SeKernelHost.Configure(binPath, contentPath, userDataPath);
+            await InitializeAsync();
         }
 
         private void ImportSelectedBlueprint()

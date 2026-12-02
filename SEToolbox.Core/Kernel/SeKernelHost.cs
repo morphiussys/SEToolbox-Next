@@ -36,6 +36,19 @@ namespace SEToolbox.Core.Kernel
 
         public static bool IsInitialized => _initialized;
 
+        public static void Configure(string binPath, string contentPath, string userDataPath)
+        {
+            lock (SyncLock)
+            {
+                if (!string.IsNullOrWhiteSpace(binPath) && Directory.Exists(binPath))
+                    GameBinPath = binPath;
+                if (!string.IsNullOrWhiteSpace(contentPath) && Directory.Exists(contentPath))
+                    ContentPath = contentPath;
+                if (!string.IsNullOrWhiteSpace(userDataPath) && Directory.Exists(userDataPath))
+                    UserDataPath = userDataPath;
+            }
+        }
+
         public static void Initialize(string binPath = null)
         {
             lock (SyncLock)
@@ -45,12 +58,18 @@ namespace SEToolbox.Core.Kernel
 
                 GameBinPath = !string.IsNullOrWhiteSpace(binPath) && Directory.Exists(binPath)
                     ? binPath
-                    : ResolveBinPath();
+                    : (!string.IsNullOrWhiteSpace(GameBinPath) && Directory.Exists(GameBinPath) ? GameBinPath : ResolveBinPath());
 
-                ContentPath = ResolveContentPath(GameBinPath);
-                UserDataPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "SpaceEngineers");
+                ContentPath = !string.IsNullOrWhiteSpace(ContentPath) && Directory.Exists(ContentPath)
+                    ? ContentPath
+                    : ResolveContentPath(GameBinPath);
+
+                if (string.IsNullOrWhiteSpace(UserDataPath) || !Directory.Exists(UserDataPath))
+                {
+                    UserDataPath = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                        "SpaceEngineers");
+                }
 
                 MyFileSystem.ExePath = GameBinPath;
                 VRage.Utils.MyLog.Default = MySandboxGame.Log;

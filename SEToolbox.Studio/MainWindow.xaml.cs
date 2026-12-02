@@ -1,4 +1,7 @@
+using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using Microsoft.Win32;
 using SEToolbox.Studio.ViewModels;
 using Wpf.Ui.Controls;
 
@@ -47,6 +50,14 @@ namespace SEToolbox.Studio
                         OpenBlueprints();
                         e.Handled = true;
                         break;
+                    case Key.O:
+                        BrowseWorld();
+                        e.Handled = true;
+                        break;
+                    case Key.OemComma:
+                        OpenSettings();
+                        e.Handled = true;
+                        break;
                 }
             }
             else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.D)
@@ -74,6 +85,32 @@ namespace SEToolbox.Studio
         private void DiagnosticsButton_Click(object sender, System.Windows.RoutedEventArgs e)
         {
             OpenDiagnostics();
+        }
+
+        private void EntityList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            _viewModel.UpdateSelectedEntities(EntityList.SelectedItems);
+        }
+
+        private void BrowseWorld_Click(object sender, RoutedEventArgs e) => BrowseWorld();
+
+        private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettings();
+
+        private async void BrowseWorld()
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Select Space Engineers World (Sandbox.sbc)",
+                Filter = "Space Engineers Save (Sandbox.sbc)|Sandbox.sbc|All Files (*.*)|*.*"
+            };
+            if (dlg.ShowDialog() == true)
+                await _viewModel.LoadWorldFromFileAsync(dlg.FileName);
+        }
+
+        private void OpenSettings()
+        {
+            var win = new SettingsWindow(_viewModel) { Owner = this };
+            win.ShowDialog();
         }
 
         private void OpenBlueprints()

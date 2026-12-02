@@ -95,6 +95,38 @@ namespace SEToolbox.Core.Kernel
             }, ct);
         }
 
+        public WorldInfo CreateWorldInfoFromSandbox(string sandboxSbcPath)
+        {
+            if (string.IsNullOrWhiteSpace(sandboxSbcPath) || !File.Exists(sandboxSbcPath))
+                throw new FileNotFoundException("Sandbox.sbc not found.", sandboxSbcPath);
+
+            SeKernelHost.Initialize();
+            var dir = Path.GetDirectoryName(sandboxSbcPath);
+            var sectorPath = Path.Combine(dir, "SANDBOX_0_0_0_.sbs");
+            var binSectorPath = Path.Combine(dir, "SANDBOX_0_0_0_.sbsB5");
+            if (!File.Exists(sectorPath) && !File.Exists(binSectorPath))
+                throw new FileNotFoundException("SANDBOX_0_0_0_.sbs(.sbsB5) not found in world folder.");
+
+            string name = Path.GetFileName(dir);
+            string gameMode = "Survival";
+            if (SpaceEngineersApi.TryReadSpaceEngineersFile<MyObjectBuilder_Checkpoint>(sandboxSbcPath, out var cp, out _, out _))
+            {
+                if (!string.IsNullOrWhiteSpace(cp.SessionName))
+                    name = cp.SessionName;
+                gameMode = cp.Settings?.GameMode.ToString() ?? "Survival";
+            }
+
+            return new WorldInfo
+            {
+                Name = name,
+                DirectoryPath = dir,
+                SandboxPath = sandboxSbcPath,
+                SectorPath = File.Exists(sectorPath) ? sectorPath : binSectorPath,
+                LastSavedUtc = File.GetLastWriteTimeUtc(sandboxSbcPath),
+                GameMode = gameMode
+            };
+        }
+
         public Task<List<EntitySummary>> LoadWorldAsync(WorldInfo world, IProgress<string> progress = null, CancellationToken ct = default)
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
@@ -593,6 +625,43 @@ namespace SEToolbox.Core.Kernel
             }
 
             return detail;
+        }
+
+        public int GroupMoveEntities(IEnumerable<long> entityIds, double dx, double dy, double dz)
+        {
+            if (_sector?.SectorObjects == null || entityIds == null) return 0;
+
+            var idSet = new HashSet<long>(entityIds);
+            var targets = _sector.SectorObjects.Where(e => e != null && idSet.Contains(e.EntityId)).ToList();
+            if (targets.Count == 0) return 0;
+
+            var snapshots = targets.Select(e => (Entity: e, OldPo: e.PositionAndOrientation)).ToList();
+            foreach (var item in snapshots)
+            {
+                var po = item.OldPo ?? new VRage.MyPositionAndOrientation(Vector3D.Zero, Vector3.Forward, Vector3.Up);
+                po.Position = new VRage.SerializableVector3D(po.Position.x + dx, po.Position.y + dy, po.Position.z + dz);
+                item.Entity.PositionAndOrientation = po;
+            }
+
+            _undoManager.Execute(new DelegateUndoAction(
+                $"Group move {targets.Count} entity(s)",
+                () =>
+                {
+                    foreach (var item in snapshots)
+                    {
+                        var po = item.OldPo ?? new VRage.MyPositionAndOrientation(Vector3D.Zero, Vector3.Forward, Vector3.Up);
+                        po.Position = new VRage.SerializableVector3D(po.Position.x + dx, po.Position.y + dy, po.Position.z + dz);
+                        item.Entity.PositionAndOrientation = po;
+                    }
+                },
+                () =>
+                {
+                    foreach (var item in snapshots)
+                        item.Entity.PositionAndOrientation = item.OldPo;
+                }));
+
+            IsModified = true;
+            return targets.Count;
         }
 
         public bool UpdateEntityPosition(long entityId, double x, double y, double z)
