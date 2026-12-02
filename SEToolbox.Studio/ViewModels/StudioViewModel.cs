@@ -123,6 +123,8 @@ namespace SEToolbox.Studio.ViewModels
             set { _searchQuery = value ?? string.Empty; OnPropertyChanged(); ApplyEntityFilter(); }
         }
 
+        public string[] KindFilters { get; } = { "All", "Grids", "Planets", "Voxels", "Players" };
+
         private string _kindFilter = "All";
         public string KindFilter
         {

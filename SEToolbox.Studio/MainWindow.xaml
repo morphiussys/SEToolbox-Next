@@ -40,7 +40,7 @@
                     <ui:Button Content="World Tools (Ctrl+Shift+D)" Icon="{ui:SymbolIcon ShieldCheckmark24}" Click="DiagnosticsButton_Click" Appearance="Secondary" Margin="0,0,10,0" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right"
                             Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
                     <ui:Button Content="Repair" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,0,6,0"
                                Visibility="{Binding IsGridSelected, Converter={StaticResource BoolToVis}}" />
@@ -48,14 +48,6 @@
                                Visibility="{Binding IsGridSelected, Converter={StaticResource BoolToVis}}" />
                     <ui:Button Content="Copy GPS" Icon="{ui:SymbolIcon Location24}" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,0,6,0" />
                     <ui:Button Content="Delete" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:Button Content="All" Command="{Binding SetKindFilterCommand}" CommandParameter="All" Appearance="Secondary" Margin="0,0,4,0" />
-                    <ui:Button Content="Grids" Command="{Binding SetKindFilterCommand}" CommandParameter="Grids" Appearance="Secondary" Margin="0,0,4,0" />
-                    <ui:Button Content="Planets" Command="{Binding SetKindFilterCommand}" CommandParameter="Planets" Appearance="Secondary" Margin="0,0,4,0" />
-                    <ui:Button Content="Voxels" Command="{Binding SetKindFilterCommand}" CommandParameter="Voxels" Appearance="Secondary" Margin="0,0,4,0" />
-                    <ui:Button Content="Players" Command="{Binding SetKindFilterCommand}" CommandParameter="Players" Appearance="Secondary" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -76,10 +68,22 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <Border Grid.Row="0" Padding="8" BorderBrush="#2C3340" BorderThickness="0,0,0,1" Background="#12151C">
-                        <ui:TextBox x:Name="EntitySearchBox"
-                                    PlaceholderText="Filter entities by name... (Ctrl+F)"
-                                    Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                    ClearButtonEnabled="True" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="105" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBox x:Name="EntitySearchBox"
+                                        Grid.Column="0"
+                                        PlaceholderText="Filter entities... (Ctrl+F)"
+                                        Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                        ClearButtonEnabled="True" />
+                            <ComboBox Grid.Column="2"
+                                      ItemsSource="{Binding KindFilters}"
+                                      SelectedItem="{Binding KindFilter}"
+                                      ToolTip="Filter by entity type" />
+                        </Grid>
                     </Border>
                     <ListView Grid.Row="1"
                               ItemsSource="{Binding FilteredEntities}"
