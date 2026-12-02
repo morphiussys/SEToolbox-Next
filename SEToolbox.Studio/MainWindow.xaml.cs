@@ -15,8 +15,26 @@ namespace SEToolbox.Studio
         {
             InitializeComponent();
             _viewModel = new StudioViewModel();
+            _viewModel.SelectEntitiesRequested += OnSelectEntitiesRequested;
             DataContext = _viewModel;
             Loaded += async (_, __) => await _viewModel.InitializeAsync();
+        }
+
+        private void OnSelectEntitiesRequested(System.Collections.Generic.IReadOnlyCollection<long> ids)
+        {
+            var idSet = new System.Collections.Generic.HashSet<long>(ids);
+            EntityList.SelectedItems.Clear();
+            object first = null;
+            foreach (var item in _viewModel.FilteredEntities)
+            {
+                if (idSet.Contains(item.EntityId))
+                {
+                    EntityList.SelectedItems.Add(item);
+                    if (first == null) first = item;
+                }
+            }
+            if (first != null)
+                EntityList.ScrollIntoView(first);
         }
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -162,6 +180,8 @@ namespace SEToolbox.Studio
                 new StudioPaletteCommand { Category = "Grid", Name = "Set All Blocks 100% Build", Command = _viewModel.SetGrid100BuildCommand },
                 new StudioPaletteCommand { Category = "Grid", Name = "Set All Blocks 0% Framework", Command = _viewModel.SetGrid0BuildCommand },
                 new StudioPaletteCommand { Category = "Grid", Name = "Enable Inertia Tensor", Command = _viewModel.EnableInertiaTensorCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Select Joined Grids (Mechanical)", Command = _viewModel.SelectJoinedMechanicalCommand },
+                new StudioPaletteCommand { Category = "Grid", Name = "Select Joined Grids (All / Connectors)", Command = _viewModel.SelectJoinedAllCommand },
                 new StudioPaletteCommand { Category = "Grid", Name = "Apply Armor Skin", Command = _viewModel.ApplySkinCommand },
 
                 new StudioPaletteCommand { Category = "Cube", Name = "Delete Selected Cube", Command = _viewModel.DeleteSelectedCubeCommand },

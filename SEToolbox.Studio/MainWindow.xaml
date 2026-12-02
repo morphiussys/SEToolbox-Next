@@ -245,6 +245,8 @@
                                                 <ui:Button Content="0% Framework" Command="{Binding SetGrid0BuildCommand}" Appearance="Secondary" Margin="0,0,6,6" />
                                                 <ui:Button Content="Inertia Tensor" Command="{Binding EnableInertiaTensorCommand}" Appearance="Secondary" Margin="0,0,6,6" />
                                                 <ui:Button Content="Snap Planet (+150m)" Command="{Binding SnapToPlanetCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Select Joined (Mech)" Command="{Binding SelectJoinedMechanicalCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Select Joined (All)" Command="{Binding SelectJoinedAllCommand}" Appearance="Secondary" Margin="0,0,6,6" />
                                             </WrapPanel>
                                         </StackPanel>
                                     </Border>

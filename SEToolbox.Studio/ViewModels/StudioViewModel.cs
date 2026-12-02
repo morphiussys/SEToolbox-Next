@@ -260,6 +260,10 @@ namespace SEToolbox.Studio.ViewModels
         public ICommand SetGrid0BuildCommand { get; }
         public ICommand EnableInertiaTensorCommand { get; }
         public ICommand SnapToPlanetCommand { get; }
+        public ICommand SelectJoinedMechanicalCommand { get; }
+        public ICommand SelectJoinedAllCommand { get; }
+
+        public event Action<IReadOnlyCollection<long>> SelectEntitiesRequested;
 
         // Cube Actions
         public ICommand DeleteSelectedCubeCommand { get; }
@@ -300,6 +304,8 @@ namespace SEToolbox.Studio.ViewModels
             SetGrid0BuildCommand = new RelayCommand(_ => RunGridCountAction(() => _session.SetGridBuildPercent(SelectedEntity.EntityId, 0.005f), "blocks set to 0% framework"), _ => IsGridSelected);
             EnableInertiaTensorCommand = new RelayCommand(_ => RunGridCountAction(() => _session.EnableGridInertiaTensor(SelectedEntity.EntityId), "rotors/pistons enabled Inertia Tensor"), _ => IsGridSelected);
             SnapToPlanetCommand = new RelayCommand(_ => RunGridAction(() => _session.SnapGridAboveNearestPlanet(SelectedEntity.EntityId, 150.0), "Snapped grid +150m above nearest planet."), _ => IsGridSelected);
+            SelectJoinedMechanicalCommand = new RelayCommand(_ => SelectJoinedGrids(false), _ => IsGridSelected);
+            SelectJoinedAllCommand = new RelayCommand(_ => SelectJoinedGrids(true), _ => IsGridSelected);
 
             DeleteSelectedCubeCommand = new RelayCommand(_ => DeleteSelectedCube(), _ => IsGridSelected && HasSelectedCube);
             NeutralizeCubeOwnerCommand = new RelayCommand(_ => SetSelectedCubeOwner(0), _ => IsGridSelected && HasSelectedCube);
@@ -459,6 +465,17 @@ namespace SEToolbox.Studio.ViewModels
             group.Children.Add(geom);
             group.Freeze();
             return group;
+        }
+
+        private void SelectJoinedGrids(bool includeConnectorsAndLandingGear)
+        {
+            if (SelectedEntity == null) return;
+            var ids = _session.GetJoinedGridIds(SelectedEntity.EntityId, includeConnectorsAndLandingGear);
+            if (ids.Count > 0)
+            {
+                SelectEntitiesRequested?.Invoke(ids);
+                StatusText = $"Selected {ids.Count} joined grid(s) ({(includeConnectorsAndLandingGear ? "Mechanical + Connectors" : "Mechanical Only")}).";
+            }
         }
 
         private void RepairSelectedGrid()

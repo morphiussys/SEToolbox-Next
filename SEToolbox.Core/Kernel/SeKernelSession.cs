@@ -1208,6 +1208,16 @@ namespace SEToolbox.Core.Kernel
             return UpdateEntityPosition(gridEntityId, newPos.X, newPos.Y, newPos.Z);
         }
 
+        public List<long> GetJoinedGridIds(long rootGridId, bool includeConnectorsAndLandingGear = true)
+        {
+            if (_sector?.SectorObjects == null) return new List<long>();
+            var grids = _sector.SectorObjects.OfType<MyObjectBuilder_CubeGrid>();
+            var graph = ConstructGraph.Build(grids);
+            return graph.GetConnectedComponent(rootGridId, includeConnectorsAndLandingGear)
+                .Select(g => g.EntityId)
+                .ToList();
+        }
+
         public bool DeleteCube(long gridEntityId, int minX, int minY, int minZ, string subtypeName)
         {
             var grid = FindGrid(gridEntityId);
