@@ -1,8 +1,10 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:SEToolbox.Controls">
     <SolidColorBrush x:Key="NextBgBrush" Color="#12161F" />
     <SolidColorBrush x:Key="NextSurfaceBrush" Color="#1A202C" />
     <SolidColorBrush x:Key="NextElevatedBrush" Color="#232B3B" />
+    <SolidColorBrush x:Key="NextHoverBrush" Color="#2D3748" />
     <SolidColorBrush x:Key="NextTextBrush" Color="#E6EDF3" />
     <SolidColorBrush x:Key="NextMutedBrush" Color="#7D8FA8" />
     <SolidColorBrush x:Key="NextBorderBrush" Color="#2D3748" />
@@ -28,8 +30,40 @@
         <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
     </Style>
-    <Style TargetType="{x:Type MenuItem}">
+    <Style TargetType="{x:Type ContextMenu}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ContextMenu}">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" Padding="2">
+                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="{x:Type MenuItem}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="Padding" Value="6,4" />
+        <Style.Resources>
+            <Style TargetType="{x:Type Border}">
+                <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+            </Style>
+        </Style.Resources>
+        <Style.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter Property="Background" Value="{StaticResource NextHoverBrush}" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="#64748B" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="{x:Type ToolBarPanel}">
         <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
@@ -48,24 +82,40 @@
         <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
     </Style>
     <Style TargetType="{x:Type TabItem}">
-        <Setter Property="Background" Value="{StaticResource NextElevatedBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
-        <Style.Triggers>
-            <Trigger Property="IsSelected" Value="True">
-                <Setter Property="Background" Value="{StaticResource NextAccentBrush}" />
-                <Setter Property="Foreground" Value="#FFFFFF" />
-            </Trigger>
-        </Style.Triggers>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TabItem}">
+                    <Border x:Name="Bd" Background="{StaticResource NextElevatedBrush}" BorderBrush="{StaticResource NextBorderBrush}"
+                            BorderThickness="1,1,1,0" CornerRadius="3,3,0,0" Padding="10,4" Margin="0,0,2,0">
+                        <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource NextAccentBrush}" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="{x:Type ListView}">
         <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
     </Style>
+    <Style TargetType="{x:Type controls:SortableListView}" BasedOn="{StaticResource {x:Type ListView}}" />
     <Style TargetType="{x:Type GridViewColumnHeader}">
         <Setter Property="Background" Value="{StaticResource NextElevatedBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource NextHoverBrush}" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="{x:Type DataGrid}">
         <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
@@ -98,12 +148,29 @@
         <Setter Property="Background" Value="{StaticResource NextElevatedBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
-        <Style.Triggers>
-            <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Background" Value="#161B24" />
-                <Setter Property="Foreground" Value="#64748B" />
-            </Trigger>
-        </Style.Triggers>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource NextHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource NextAccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="#151A24" />
+                            <Setter Property="Foreground" Value="#64748B" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="{x:Type GridSplitter}">
         <Setter Property="Background" Value="{StaticResource NextBorderBrush}" />
