@@ -370,8 +370,13 @@
                                             Visibility="{Binding IsFloatingSelected, Converter={StaticResource BoolToVis}}">
                                         <StackPanel>
                                             <TextBlock Text="Floating Object" FontSize="14" FontWeight="SemiBold" Foreground="#F59E0B" Margin="0,0,0,10" />
-                                            <TextBlock Text="{Binding SelectedDetail.FloatingItemType, StringFormat='Type: {0}'}" Foreground="#9CA3AF" Margin="0,0,0,4" />
-                                            <TextBlock Text="{Binding SelectedDetail.FloatingItemSubtype, StringFormat='Subtype: {0}'}" Foreground="#E8EDF5" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                                <Image Width="28" Height="28" Source="{Binding SelectedDetail.FloatingIconPath, Converter={StaticResource DdsConverter}}" SnapsToDevicePixels="True" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding SelectedDetail.FloatingFriendlyName}" Foreground="#E8EDF5" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding SelectedDetail.FloatingItemType, StringFormat='Type: {0}'}" Foreground="#9CA3AF" FontSize="12" />
+                                                </StackPanel>
+                                            </StackPanel>
                                             <StackPanel Orientation="Horizontal">
                                                 <ui:TextBox Text="{Binding SelectedDetail.FloatingAmount, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,8,0" />
                                                 <ui:Button Content="Apply Amount" Command="{Binding ApplyFloatingAmountCommand}" Appearance="Primary" />

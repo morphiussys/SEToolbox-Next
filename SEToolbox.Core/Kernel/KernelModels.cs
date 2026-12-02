@@ -148,6 +148,8 @@ namespace SEToolbox.Core.Kernel
         // Floating Object
         public string FloatingItemType { get; set; }
         public string FloatingItemSubtype { get; set; }
+        public string FloatingFriendlyName { get; set; }
+        public string FloatingIconPath { get; set; }
         public decimal FloatingAmount { get; set; }
 
         // Meteor

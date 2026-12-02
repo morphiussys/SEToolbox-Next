@@ -617,8 +617,13 @@ namespace SEToolbox.Core.Kernel
             }
             else if (entity is MyObjectBuilder_FloatingObject floating)
             {
-                detail.FloatingItemType = floating.Item?.PhysicalContent?.TypeId.ToString() ?? string.Empty;
-                detail.FloatingItemSubtype = floating.Item?.PhysicalContent?.SubtypeName ?? string.Empty;
+                SeKernelHost.LoadDefinitions();
+                var content = floating.Item?.PhysicalContent;
+                var resolved = ResolvePhysicalItem(content);
+                detail.FloatingItemType = resolved.TypeId;
+                detail.FloatingItemSubtype = resolved.SubtypeName;
+                detail.FloatingFriendlyName = resolved.FriendlyName;
+                detail.FloatingIconPath = resolved.IconPath;
                 detail.FloatingAmount = floating.Item != null ? (decimal)floating.Item.Amount : 0m;
             }
             else if (entity is MyObjectBuilder_Meteor meteor)
@@ -1738,9 +1743,8 @@ namespace SEToolbox.Core.Kernel
                 : null;
         }
 
-        private static InventoryItemSummary CreateInventoryItemSummary(MyObjectBuilder_InventoryItem item)
+        private static (string TypeId, string SubtypeName, string FriendlyName, string IconPath) ResolvePhysicalItem(MyObjectBuilder_PhysicalObject content)
         {
-            var content = item?.PhysicalContent;
             var typeIdStr = content?.TypeId.ToString() ?? string.Empty;
             var subtype = content?.SubtypeName ?? string.Empty;
             Sandbox.Definitions.MyPhysicalItemDefinition physDef = null;
@@ -1750,12 +1754,23 @@ namespace SEToolbox.Core.Kernel
                     new VRage.Game.MyDefinitionId(content.TypeId, content.SubtypeId), out physDef);
             }
 
+            return (
+                typeIdStr,
+                subtype,
+                ResolveFriendlyName(physDef?.DisplayNameText, subtype, typeIdStr),
+                ResolveIconPath(physDef?.Icons)
+            );
+        }
+
+        private static InventoryItemSummary CreateInventoryItemSummary(MyObjectBuilder_InventoryItem item)
+        {
+            var resolved = ResolvePhysicalItem(item?.PhysicalContent);
             return new InventoryItemSummary
             {
-                TypeId = typeIdStr,
-                SubtypeName = subtype,
-                FriendlyName = ResolveFriendlyName(physDef?.DisplayNameText, subtype, typeIdStr),
-                IconPath = ResolveIconPath(physDef?.Icons),
+                TypeId = resolved.TypeId,
+                SubtypeName = resolved.SubtypeName,
+                FriendlyName = resolved.FriendlyName,
+                IconPath = resolved.IconPath,
                 Amount = item != null ? (decimal)item.Amount : 0m
             };
         }

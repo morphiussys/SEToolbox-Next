@@ -116,7 +116,7 @@ namespace SEToolbox.Studio
                 StatusText.Text = "Generating world resource & component report...";
                 var report = await _vm.Session.BuildResourceReportAsync();
                 ReportList.ItemsSource = report.Components;
-                ReportSummaryText.Text = $"Entities: {report.TotalEntities:#,##0} | Grids: {report.GridCount:#,##0} | Planets: {report.PlanetCount} | Voxels: {report.VoxelCount} | Blocks: {report.TotalBlocks:#,##0} | PCU: {report.TotalPcu:#,##0} | Damaged: {report.DamagedBlocks:#,##0}";
+                ReportSummaryText.Text = $"Entities: {report.TotalEntities:#,##0} | Grids: {report.GridCount:#,##0} | Planets: {report.PlanetCount} | Voxels: {report.VoxelCount} | Blocks: {report.TotalBlocks:#,##0} | PCU: {report.TotalPcu:#,##0} | Damaged: {report.DamagedBlocks:#,##0} | Est. Build Time: {report.FormattedBuildTime}";
                 StatusText.Text = $"Report generated ({report.Components.Count:#,##0} unique block types).";
             }
             catch (Exception ex)
