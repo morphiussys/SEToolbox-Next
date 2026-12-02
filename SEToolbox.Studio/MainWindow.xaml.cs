@@ -39,12 +39,23 @@ namespace SEToolbox.Studio
                         StudioTabs.SelectedIndex = 2;
                         e.Handled = true;
                         break;
-                    case Key.D4:
-                        StudioTabs.SelectedIndex = 3;
+                    case Key.B:
+                        OpenBlueprints();
                         e.Handled = true;
                         break;
                 }
             }
+        }
+
+        private void BlueprintsButton_Click(object sender, System.Windows.RoutedEventArgs e)
+        {
+            OpenBlueprints();
+        }
+
+        private void OpenBlueprints()
+        {
+            var win = new BlueprintWindow(_viewModel) { Owner = this };
+            win.ShowDialog();
         }
     }
 }

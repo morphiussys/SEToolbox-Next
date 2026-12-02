@@ -34,7 +34,8 @@
                     <ui:Button Content="Load World" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding LoadWorldCommand}" Appearance="Primary" Margin="0,0,6,0" />
                     <ui:Button Content="Save" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveWorldCommand}" Appearance="Secondary" Margin="0,0,10,0" />
                     <ui:Button Content="Undo" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}" Appearance="Secondary" Margin="0,0,4,0" />
-                    <ui:Button Content="Redo" Icon="{ui:SymbolIcon ArrowRedo24}" Command="{Binding RedoCommand}" Appearance="Secondary" Margin="0,0,10,0" />
+                    <ui:Button Content="Redo" Icon="{ui:SymbolIcon ArrowRedo24}" Command="{Binding RedoCommand}" Appearance="Secondary" Margin="0,0,8,0" />
+                    <ui:Button Content="Blueprints (Ctrl+B)" Icon="{ui:SymbolIcon Grid24}" Click="BlueprintsButton_Click" Appearance="Secondary" Margin="0,0,10,0" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
@@ -158,29 +159,6 @@
                                 <helix:GridLinesVisual3D Width="220" Length="220" MinorDistance="5" MajorDistance="25" Thickness="0.12" Fill="#232B3A" />
                                 <ModelVisual3D Content="{Binding PreviewModel}" />
                             </helix:HelixViewport3D>
-                        </TabItem>
-
-                        <TabItem Header="Blueprints (Ctrl+4)">
-                            <Grid Margin="8">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <ui:TextBox Grid.Row="0" PlaceholderText="Search blueprints..." Text="{Binding BlueprintFilter, UpdateSourceTrigger=PropertyChanged}" ClearButtonEnabled="True" Margin="0,0,0,8" />
-                                <ListView Grid.Row="1" ItemsSource="{Binding FilteredBlueprints}" SelectedItem="{Binding SelectedBlueprint}" Background="Transparent" BorderThickness="0"
-                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
-                                    <ListView.View>
-                                        <GridView>
-                                            <GridViewColumn Header="Blueprint Name" Width="280" DisplayMemberBinding="{Binding Name}" />
-                                            <GridViewColumn Header="Grids" Width="70" DisplayMemberBinding="{Binding GridCount}" />
-                                            <GridViewColumn Header="Blocks" Width="90" DisplayMemberBinding="{Binding BlockCount}" />
-                                            <GridViewColumn Header="Est. PCU" Width="90" DisplayMemberBinding="{Binding EstimatedPcu}" />
-                                        </GridView>
-                                    </ListView.View>
-                                </ListView>
-                                <ui:Button Grid.Row="2" Content="Import Blueprint Near Player" Icon="{ui:SymbolIcon Add24}" Command="{Binding ImportBlueprintCommand}" Appearance="Primary" HorizontalAlignment="Right" Margin="0,8,0,0" />
-                            </Grid>
                         </TabItem>
                     </TabControl>
                 </Grid>
