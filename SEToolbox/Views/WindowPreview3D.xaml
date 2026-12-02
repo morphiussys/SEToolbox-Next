@@ -1,0 +1,24 @@
+<Window x:Class="SEToolbox.Views.WindowPreview3D"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helix="http://helix-toolkit.org/wpf"
+        Title="Interactive 3D Grid Preview" Height="620" Width="900"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#1E2430" Padding="10,7">
+            <TextBlock Text="{Binding HeaderText}" Foreground="#E8EEF7" FontWeight="SemiBold" />
+        </Border>
+
+        <helix:HelixViewport3D Grid.Row="1" Background="#0D1117" ZoomExtentsWhenLoaded="True"
+                               ShowCoordinateSystem="True" ShowViewCube="True" ShowFrameRate="True">
+            <helix:DefaultLights />
+            <helix:GridLinesVisual3D Width="200" Length="200" MinorDistance="5" MajorDistance="25" Thickness="0.1" Fill="#2A3446" />
+            <ModelVisual3D Content="{Binding PreviewModel}" />
+        </helix:HelixViewport3D>
+    </Grid>
+</Window>

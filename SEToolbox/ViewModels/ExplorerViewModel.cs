@@ -196,6 +196,8 @@
 
         public ICommand GridCustomizerCommand => new DelegateCommand(GridCustomizerExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
 
+        public ICommand Preview3DCommand => new DelegateCommand(Preview3DExecuted, () => Selections.OfType<StructureCubeGridViewModel>().Any());
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
@@ -1197,6 +1199,17 @@
             _dialogService.ShowDialog<WindowGridCustomizer>(this, vm);
             if (vm.WasModified)
                 IsModified = true;
+        }
+
+        public void Preview3DExecuted()
+        {
+            var gridVm = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            var grid = gridVm?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
+            if (grid == null)
+                return;
+
+            var vm = new Preview3DViewModel(this, grid);
+            _dialogService.ShowDialog<WindowPreview3D>(this, vm);
         }
 
         public bool GroupMoveCanExecute()
