@@ -72,7 +72,7 @@
 
         public StructureBaseModel(MyObjectBuilder_EntityBase entityBase)
         {
-            _dispatcher = Dispatcher.CurrentDispatcher;
+            _dispatcher = System.Windows.Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
             EntityBase = entityBase;
         }
 

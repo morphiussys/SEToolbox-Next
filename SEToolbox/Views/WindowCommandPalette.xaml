@@ -37,21 +37,45 @@
                 </Grid>
             </Border>
 
-            <ListView x:Name="CommandList"
-                      Grid.Row="1"
-                      Background="Transparent"
-                      BorderThickness="0"
-                      Margin="4"
-                      MouseDoubleClick="CommandList_MouseDoubleClick"
-                      PreviewKeyDown="CommandList_PreviewKeyDown">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+            <ListBox x:Name="CommandList"
+                     Grid.Row="1"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Margin="4"
+                     HorizontalContentAlignment="Stretch"
+                     MouseDoubleClick="CommandList_MouseDoubleClick"
+                     PreviewKeyDown="CommandList_PreviewKeyDown">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Foreground" Value="#E8EDF5" />
                         <Setter Property="Padding" Value="10,7" />
                         <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#1E2430" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#5C3D0E" />
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#F59E0B" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value="0.4" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
                     </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
                     <DataTemplate>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -62,15 +86,15 @@
                             <Border Grid.Column="0" Background="#1E2430" CornerRadius="3" Padding="6,2" Margin="0,0,10,0" HorizontalAlignment="Left" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Category}" FontSize="11" Foreground="#F59E0B" FontWeight="SemiBold" />
                             </Border>
-                            <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" />
                             <Border Grid.Column="2" Background="#11141B" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="3" Padding="6,2" VerticalAlignment="Center"
                                     Visibility="{Binding HasShortcutVisibility}">
                                 <TextBlock Text="{Binding Shortcut}" FontSize="11" Foreground="#9CA3AF" FontFamily="Consolas" />
                             </Border>
                         </Grid>
                     </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+                </ListBox.ItemTemplate>
+            </ListBox>
 
             <Border Grid.Row="2" Padding="12,6" Background="#11141B" BorderBrush="#2C3340" BorderThickness="0,1,0,0">
                 <TextBlock Text="↑↓ Navigate   •   Enter Run Command   •   Esc Close" FontSize="11" Foreground="#8A96A8" />
