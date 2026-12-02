@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using VRageMath;
+
+namespace SEToolbox.Core.Kernel
+{
+    public enum EntityKind
+    {
+        Unknown,
+        LargeGrid,
+        SmallGrid,
+        Station,
+        Planet,
+        Voxel,
+        Character,
+        FloatingObject,
+        InventoryBag,
+        Meteor
+    }
+
+    public sealed class WorldInfo
+    {
+        public string Name { get; set; }
+        public string DirectoryPath { get; set; }
+        public string SandboxPath { get; set; }
+        public string SectorPath { get; set; }
+        public DateTime LastSavedUtc { get; set; }
+        public string GameMode { get; set; }
+    }
+
+    public sealed class EntitySummary
+    {
+        public long EntityId { get; set; }
+        public EntityKind Kind { get; set; }
+        public string KindLabel => Kind.ToString();
+        public string DisplayName { get; set; }
+        public string Description { get; set; }
+        public Vector3D Position { get; set; }
+        public double PlayerDistance { get; set; }
+        public double Mass { get; set; }
+        public int BlockCount { get; set; }
+        public double LinearVelocity { get; set; }
+        public int TotalPcu { get; set; }
+        public string GpsTag { get; set; }
+    }
+
+    public sealed class CubeSummary
+    {
+        public long EntityId { get; set; }
+        public string TypeId { get; set; }
+        public string SubtypeName { get; set; }
+        public string FriendlyName { get; set; }
+        public double BuildPercent { get; set; }
+        public int Pcu { get; set; }
+        public long OwnerId { get; set; }
+        public long BuiltById { get; set; }
+        public Vector3I Min { get; set; }
+        public string SkinSubtypeId { get; set; }
+    }
+
+    public sealed class GridInspection
+    {
+        public long EntityId { get; set; }
+        public string DisplayName { get; set; }
+        public int BlockCount { get; set; }
+        public int DamagedCount { get; set; }
+        public int IncompleteCount { get; set; }
+        public int TotalPcu { get; set; }
+        public bool IsStatic { get; set; }
+        public string GridSize { get; set; }
+        public List<CubeSummary> Cubes { get; set; } = new List<CubeSummary>();
+    }
+
+    public struct MeshPoint3
+    {
+        public float X;
+        public float Y;
+        public float Z;
+
+        public MeshPoint3(float x, float y, float z)
+        {
+            X = x;
+            Y = y;
+            Z = z;
+        }
+    }
+
+    public sealed class GridMeshData
+    {
+        public List<MeshPoint3> Positions { get; } = new List<MeshPoint3>();
+        public List<int> TriangleIndices { get; } = new List<int>();
+        public List<MeshPoint3> WireframeSegments { get; } = new List<MeshPoint3>();
+        public int TotalBlocks { get; set; }
+        public int RenderedFaces { get; set; }
+        public double BoundsX { get; set; }
+        public double BoundsY { get; set; }
+        public double BoundsZ { get; set; }
+    }
+}

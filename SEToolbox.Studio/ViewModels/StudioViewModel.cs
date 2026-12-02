@@ -1,0 +1,424 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using SEToolbox.Core.Kernel;
+using SEToolbox.Services;
+
+namespace SEToolbox.Studio.ViewModels
+{
+    public sealed class RelayCommand : ICommand
+    {
+        private readonly Action<object> _execute;
+        private readonly Func<object, bool> _canExecute;
+
+        public RelayCommand(Action<object> execute, Func<object, bool> canExecute = null)
+        {
+            _execute = execute ?? throw new ArgumentNullException(nameof(execute));
+            _canExecute = canExecute;
+        }
+
+        public bool CanExecute(object parameter) => _canExecute == null || _canExecute(parameter);
+        public void Execute(object parameter) => _execute(parameter);
+        public event EventHandler CanExecuteChanged
+        {
+            add => CommandManager.RequerySuggested += value;
+            remove => CommandManager.RequerySuggested -= value;
+        }
+    }
+
+    public sealed class StudioViewModel : INotifyPropertyChanged
+    {
+        private readonly SeKernelSession _session = new SeKernelSession();
+        private CancellationTokenSource _selectionCts;
+
+        private List<EntitySummary> _allEntities = new List<EntitySummary>();
+        private List<CubeSummary> _allCubes = new List<CubeSummary>();
+        private List<BlueprintEntry> _allBlueprints = new List<BlueprintEntry>();
+
+        public ObservableCollection<WorldInfo> Worlds { get; } = new ObservableCollection<WorldInfo>();
+        public ObservableCollection<EntitySummary> FilteredEntities { get; } = new ObservableCollection<EntitySummary>();
+        public ObservableCollection<CubeSummary> FilteredCubes { get; } = new ObservableCollection<CubeSummary>();
+        public ObservableCollection<BlueprintEntry> FilteredBlueprints { get; } = new ObservableCollection<BlueprintEntry>();
+
+        private WorldInfo _selectedWorld;
+        public WorldInfo SelectedWorld
+        {
+            get => _selectedWorld;
+            set { _selectedWorld = value; OnPropertyChanged(); }
+        }
+
+        private EntitySummary _selectedEntity;
+        public EntitySummary SelectedEntity
+        {
+            get => _selectedEntity;
+            set
+            {
+                if (_selectedEntity != value)
+                {
+                    _selectedEntity = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(HasSelection));
+                    OnPropertyChanged(nameof(IsGridSelected));
+                    _ = LoadSelectedEntityDetailsAsync(value);
+                }
+            }
+        }
+
+        private GridInspection _currentInspection;
+        public GridInspection CurrentInspection
+        {
+            get => _currentInspection;
+            set { _currentInspection = value; OnPropertyChanged(); }
+        }
+
+        private Model3DGroup _previewModel;
+        public Model3DGroup PreviewModel
+        {
+            get => _previewModel;
+            set { _previewModel = value; OnPropertyChanged(); }
+        }
+
+        private Point3DCollection _previewWireframe;
+        public Point3DCollection PreviewWireframe
+        {
+            get => _previewWireframe;
+            set { _previewWireframe = value; OnPropertyChanged(); }
+        }
+
+        private string _searchQuery = string.Empty;
+        public string SearchQuery
+        {
+            get => _searchQuery;
+            set { _searchQuery = value ?? string.Empty; OnPropertyChanged(); ApplyEntityFilter(); }
+        }
+
+        private string _kindFilter = "All";
+        public string KindFilter
+        {
+            get => _kindFilter;
+            set { _kindFilter = value ?? "All"; OnPropertyChanged(); ApplyEntityFilter(); }
+        }
+
+        private string _cubeFilter = string.Empty;
+        public string CubeFilter
+        {
+            get => _cubeFilter;
+            set { _cubeFilter = value ?? string.Empty; OnPropertyChanged(); ApplyCubeFilter(); }
+        }
+
+        private string _blueprintFilter = string.Empty;
+        public string BlueprintFilter
+        {
+            get => _blueprintFilter;
+            set { _blueprintFilter = value ?? string.Empty; OnPropertyChanged(); ApplyBlueprintFilter(); }
+        }
+
+        private BlueprintEntry _selectedBlueprint;
+        public BlueprintEntry SelectedBlueprint
+        {
+            get => _selectedBlueprint;
+            set { _selectedBlueprint = value; OnPropertyChanged(); }
+        }
+
+        private string _statusText = "Ready — Select a world to begin";
+        public string StatusText
+        {
+            get => _statusText;
+            set { _statusText = value; OnPropertyChanged(); }
+        }
+
+        private bool _isBusy;
+        public bool IsBusy
+        {
+            get => _isBusy;
+            set { _isBusy = value; OnPropertyChanged(); }
+        }
+
+        public bool HasSelection => SelectedEntity != null;
+        public bool IsGridSelected => SelectedEntity != null &&
+            (SelectedEntity.Kind == EntityKind.LargeGrid ||
+             SelectedEntity.Kind == EntityKind.SmallGrid ||
+             SelectedEntity.Kind == EntityKind.Station);
+        public bool IsModified => _session.IsModified;
+
+        public ICommand LoadWorldCommand { get; }
+        public ICommand SaveWorldCommand { get; }
+        public ICommand SetKindFilterCommand { get; }
+        public ICommand RepairGridCommand { get; }
+        public ICommand StopGridCommand { get; }
+        public ICommand DeleteEntityCommand { get; }
+        public ICommand CopyGpsCommand { get; }
+        public ICommand UndoCommand { get; }
+        public ICommand RedoCommand { get; }
+        public ICommand ImportBlueprintCommand { get; }
+
+        public StudioViewModel()
+        {
+            LoadWorldCommand = new RelayCommand(async _ => await LoadSelectedWorldAsync(), _ => SelectedWorld != null && !IsBusy);
+            SaveWorldCommand = new RelayCommand(async _ => await SaveWorldAsync(), _ => _session.IsWorldLoaded && !IsBusy);
+            SetKindFilterCommand = new RelayCommand(p => KindFilter = p?.ToString() ?? "All");
+            RepairGridCommand = new RelayCommand(_ => RepairSelectedGrid(), _ => IsGridSelected);
+            StopGridCommand = new RelayCommand(_ => StopSelectedGrid(), _ => IsGridSelected);
+            DeleteEntityCommand = new RelayCommand(_ => DeleteSelectedEntity(), _ => HasSelection);
+            CopyGpsCommand = new RelayCommand(_ => CopySelectedGps(), _ => HasSelection);
+            UndoCommand = new RelayCommand(_ => { if (_session.Undo()) RefreshAfterEdit("Undid last action."); }, _ => _session.CanUndo);
+            RedoCommand = new RelayCommand(_ => { if (_session.Redo()) RefreshAfterEdit("Redid action."); }, _ => _session.CanRedo);
+            ImportBlueprintCommand = new RelayCommand(_ => ImportSelectedBlueprint(), _ => _session.IsWorldLoaded && SelectedBlueprint != null);
+        }
+
+        public async Task InitializeAsync()
+        {
+            IsBusy = true;
+            StatusText = "Scanning Space Engineers saves & blueprints...";
+            try
+            {
+                var worldsTask = _session.DiscoverWorldsAsync();
+                var bpTask = _session.ScanBlueprintsAsync();
+                await Task.WhenAll(worldsTask, bpTask);
+
+                Worlds.Clear();
+                foreach (var w in worldsTask.Result)
+                    Worlds.Add(w);
+                if (Worlds.Count > 0)
+                    SelectedWorld = Worlds[0];
+
+                _allBlueprints = bpTask.Result;
+                ApplyBlueprintFilter();
+                StatusText = $"Found {Worlds.Count} world(s) and {_allBlueprints.Count} blueprint(s).";
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"Initialization error: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        public async Task LoadSelectedWorldAsync()
+        {
+            if (SelectedWorld == null) return;
+            IsBusy = true;
+            try
+            {
+                var progress = new Progress<string>(msg => StatusText = msg);
+                _allEntities = await _session.LoadWorldAsync(SelectedWorld, progress);
+                ApplyEntityFilter();
+                StatusText = $"Loaded '{SelectedWorld.Name}' — {_allEntities.Count:#,##0} entities.";
+                OnPropertyChanged(nameof(IsModified));
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"Load failed: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private async Task SaveWorldAsync()
+        {
+            IsBusy = true;
+            try
+            {
+                var progress = new Progress<string>(msg => StatusText = msg);
+                await _session.SaveWorldAsync(progress);
+                OnPropertyChanged(nameof(IsModified));
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"Save failed: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private async Task LoadSelectedEntityDetailsAsync(EntitySummary entity)
+        {
+            _selectionCts?.Cancel();
+            _selectionCts?.Dispose();
+            _selectionCts = new CancellationTokenSource();
+            var ct = _selectionCts.Token;
+
+            if (entity == null || !IsGridSelected)
+            {
+                CurrentInspection = null;
+                _allCubes = new List<CubeSummary>();
+                ApplyCubeFilter();
+                PreviewModel = null;
+                PreviewWireframe = null;
+                return;
+            }
+
+            try
+            {
+                var inspectTask = _session.InspectGridAsync(entity.EntityId, ct);
+                var meshTask = _session.BuildGridMeshDataAsync(entity.EntityId, ct);
+                await Task.WhenAll(inspectTask, meshTask);
+                if (ct.IsCancellationRequested) return;
+
+                CurrentInspection = inspectTask.Result;
+                _allCubes = inspectTask.Result?.Cubes ?? new List<CubeSummary>();
+                ApplyCubeFilter();
+
+                var meshData = meshTask.Result;
+                var modelGroup = await Task.Run(() => BuildFrozenWpfModel(meshData), ct);
+                if (ct.IsCancellationRequested) return;
+
+                PreviewModel = modelGroup;
+                StatusText = $"{entity.DisplayName}: {meshData.TotalBlocks:#,##0} blocks ({meshData.RenderedFaces:#,##0} exposed faces)";
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"Inspect error: {ex.Message}";
+            }
+        }
+
+        private static Model3DGroup BuildFrozenWpfModel(GridMeshData data)
+        {
+            var group = new Model3DGroup();
+            if (data == null || data.Positions.Count == 0)
+            {
+                group.Freeze();
+                return group;
+            }
+
+            var mesh = new MeshGeometry3D();
+            var pts = new Point3DCollection(data.Positions.Count);
+            foreach (var p in data.Positions)
+                pts.Add(new Point3D(p.X, p.Y, p.Z));
+            pts.Freeze();
+
+            var indices = new Int32Collection(data.TriangleIndices);
+            indices.Freeze();
+
+            mesh.Positions = pts;
+            mesh.TriangleIndices = indices;
+            mesh.Freeze();
+
+            var material = new DiffuseMaterial(new SolidColorBrush(System.Windows.Media.Color.FromRgb(90, 110, 138)));
+            material.Freeze();
+
+            var geom = new GeometryModel3D(mesh, material);
+            geom.Freeze();
+            group.Children.Add(geom);
+            group.Freeze();
+            return group;
+        }
+
+        private void RepairSelectedGrid()
+        {
+            if (SelectedEntity == null) return;
+            int repaired = _session.RepairGrid(SelectedEntity.EntityId);
+            StatusText = repaired > 0 ? $"Repaired {repaired:#,##0} block(s) on {SelectedEntity.DisplayName}." : "No damaged blocks found.";
+            OnPropertyChanged(nameof(IsModified));
+            _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+        }
+
+        private void StopSelectedGrid()
+        {
+            if (SelectedEntity == null) return;
+            if (_session.ResetGridVelocity(SelectedEntity.EntityId))
+                RefreshAfterEdit($"Stopped {SelectedEntity.DisplayName}.");
+        }
+
+        private void DeleteSelectedEntity()
+        {
+            if (SelectedEntity == null) return;
+            var name = SelectedEntity.DisplayName;
+            if (_session.DeleteEntities(new[] { SelectedEntity.EntityId }) > 0)
+                RefreshAfterEdit($"Deleted {name}.");
+        }
+
+        private void CopySelectedGps()
+        {
+            if (SelectedEntity == null || string.IsNullOrEmpty(SelectedEntity.GpsTag)) return;
+            Clipboard.SetText(SelectedEntity.GpsTag);
+            StatusText = $"Copied GPS: {SelectedEntity.GpsTag}";
+        }
+
+        private void ImportSelectedBlueprint()
+        {
+            if (SelectedBlueprint == null) return;
+            int count = _session.ImportBlueprintNearPlayer(SelectedBlueprint.FilePath, -50);
+            if (count > 0)
+                RefreshAfterEdit($"Imported '{SelectedBlueprint.Name}' ({count} grid(s)).");
+        }
+
+        private void RefreshAfterEdit(string status)
+        {
+            _allEntities = _session.GetEntitySummaries();
+            ApplyEntityFilter();
+            StatusText = status;
+            OnPropertyChanged(nameof(IsModified));
+        }
+
+        private void ApplyEntityFilter()
+        {
+            var q = _searchQuery.Trim();
+            IEnumerable<EntitySummary> query = _allEntities;
+
+            if (_kindFilter == "Grids")
+                query = query.Where(e => e.Kind == EntityKind.LargeGrid || e.Kind == EntityKind.SmallGrid || e.Kind == EntityKind.Station);
+            else if (_kindFilter == "Planets")
+                query = query.Where(e => e.Kind == EntityKind.Planet);
+            else if (_kindFilter == "Voxels")
+                query = query.Where(e => e.Kind == EntityKind.Voxel);
+            else if (_kindFilter == "Players")
+                query = query.Where(e => e.Kind == EntityKind.Character);
+
+            if (!string.IsNullOrEmpty(q))
+                query = query.Where(e => e.DisplayName != null && e.DisplayName.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
+
+            FilteredEntities.Clear();
+            foreach (var item in query)
+                FilteredEntities.Add(item);
+        }
+
+        private void ApplyCubeFilter()
+        {
+            var q = _cubeFilter.Trim();
+            var query = string.IsNullOrEmpty(q)
+                ? _allCubes
+                : _allCubes.Where(c =>
+                    (c.FriendlyName != null && c.FriendlyName.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (c.SubtypeName != null && c.SubtypeName.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0));
+
+            FilteredCubes.Clear();
+            foreach (var c in query)
+                FilteredCubes.Add(c);
+        }
+
+        private void ApplyBlueprintFilter()
+        {
+            var q = _blueprintFilter.Trim();
+            var query = string.IsNullOrEmpty(q)
+                ? _allBlueprints
+                : _allBlueprints.Where(b => b.Name != null && b.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
+
+            FilteredBlueprints.Clear();
+            foreach (var b in query)
+                FilteredBlueprints.Add(b);
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+        private void OnPropertyChanged([CallerMemberName] string name = null) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}

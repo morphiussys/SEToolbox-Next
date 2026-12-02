@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Sandbox.Definitions;
+using Sandbox.Game.World;
+using SEToolbox.Interop;
+using VRage.FileSystem;
+using VRage.Game;
+using VRage.ObjectBuilders;
+
+namespace SEToolbox.Core.Kernel
+{
+    /// <summary>
+    /// Headless Space Engineers runtime bootstrapper (zero WPF / zero WinForms).
+    /// </summary>
+    public static class SeKernelHost
+    {
+        private static readonly object SyncLock = new object();
+        private static bool _initialized;
+
+        public static string GameBinPath { get; private set; }
+        public static string ContentPath { get; private set; }
+        public static string UserDataPath { get; private set; }
+
+        public static bool IsInitialized => _initialized;
+
+        public static void Initialize(string binPath = null)
+        {
+            lock (SyncLock)
+            {
+                if (_initialized)
+                    return;
+
+                GameBinPath = !string.IsNullOrWhiteSpace(binPath) && Directory.Exists(binPath)
+                    ? binPath
+                    : ResolveBinPath();
+
+                ContentPath = ResolveContentPath(GameBinPath);
+                UserDataPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "SpaceEngineers");
+
+                MyFileSystem.ExePath = GameBinPath;
+                MyFileSystem.Init(ContentPath, UserDataPath);
+                MyFileSystem.InitUserSpecific(null);
+
+                var platform = new ToolboxPlatform();
+                _initialized = true;
+            }
+        }
+
+        public static void LoadDefinitions()
+        {
+            Initialize();
+            if (MyDefinitionManager.Static != null && MyDefinitionManager.Static.GetAllDefinitions().Any())
+                return;
+
+            MyDefinitionManager.Static.LoadData(new List<MyObjectBuilder_Checkpoint.ModItem>());
+        }
+
+        private static string ResolveBinPath()
+        {
+            var localBase = AppDomain.CurrentDomain.BaseDirectory;
+            if (File.Exists(Path.Combine(localBase, "VRage.Game.dll")))
+                return localBase;
+
+            var candidates = new[]
+            {
+                @"C:\Program Files (x86)\Steam\steamapps\common\SpaceEngineers\Bin64",
+                @"D:\SteamLibrary\steamapps\common\SpaceEngineers\Bin64",
+                @"E:\SteamLibrary\steamapps\common\SpaceEngineers\Bin64"
+            };
+
+            foreach (var c in candidates)
+            {
+                if (Directory.Exists(c) && File.Exists(Path.Combine(c, "VRage.Game.dll")))
+                    return c;
+            }
+
+            return localBase;
+        }
+
+        private static string ResolveContentPath(string binPath)
+        {
+            if (!string.IsNullOrEmpty(binPath))
+            {
+                var parent = Directory.GetParent(binPath.TrimEnd(Path.DirectorySeparatorChar));
+                if (parent != null)
+                {
+                    var content = Path.Combine(parent.FullName, "Content");
+                    if (Directory.Exists(content))
+                        return content;
+                }
+            }
+            return Path.Combine(binPath ?? AppDomain.CurrentDomain.BaseDirectory, "Content");
+        }
+    }
+}
+
+namespace SEToolbox.Interop
+{
+    /// <summary>
+    /// Minimal headless SpaceEngineersCore facade for shared services compiled into SEToolbox.Core.
+    /// </summary>
+    public static class SpaceEngineersCore
+    {
+        public static readonly CoreResources Resources = new CoreResources();
+
+        public static void LoadDefinitions()
+        {
+            SEToolbox.Core.Kernel.SeKernelHost.LoadDefinitions();
+        }
+    }
+
+    public sealed class CoreResources
+    {
+        public IEnumerable<MyBlueprintDefinitionBase> BlueprintDefinitions =>
+            MyDefinitionManager.Static == null
+                ? Array.Empty<MyBlueprintDefinitionBase>()
+                : (IEnumerable<MyBlueprintDefinitionBase>)MyDefinitionManager.Static.GetBlueprintDefinitions();
+
+        public IEnumerable<MyCubeBlockDefinition> CubeBlockDefinitions =>
+            MyDefinitionManager.Static == null
+                ? Array.Empty<MyCubeBlockDefinition>()
+                : MyDefinitionManager.Static.GetAllDefinitions().OfType<MyCubeBlockDefinition>();
+
+        public List<MyCharacterDefinition> CharacterDefinitions =>
+            MyDefinitionManager.Static == null
+                ? new List<MyCharacterDefinition>()
+                : MyDefinitionManager.Static.Characters.ToList();
+    }
+}
+
+namespace SEToolbox.Properties
+{
+    internal static class Resources
+    {
+        public static string ErrorLoadFileError => "Error loading file '{0}': {1}";
+    }
+}
