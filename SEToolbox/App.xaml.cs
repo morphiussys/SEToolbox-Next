@@ -117,6 +117,7 @@
             ServiceLocator.Register<IFolderBrowserDialog, FolderBrowserDialogViewModel>();
 
             FrameworkCompatibilityPreferences.KeepTextBoxDisplaySynchronizedWithTextProperty = false;
+            ThemeManager.SetDarkTheme(true);
 
             Log.Debug("Initializing CoreToolbox.");
 

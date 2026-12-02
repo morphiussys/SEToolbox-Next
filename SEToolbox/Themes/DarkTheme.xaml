@@ -2,7 +2,9 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <SolidColorBrush x:Key="NextBgBrush" Color="#12161F" />
     <SolidColorBrush x:Key="NextSurfaceBrush" Color="#1A202C" />
+    <SolidColorBrush x:Key="NextElevatedBrush" Color="#232B3B" />
     <SolidColorBrush x:Key="NextTextBrush" Color="#E6EDF3" />
+    <SolidColorBrush x:Key="NextMutedBrush" Color="#9FB0C7" />
     <SolidColorBrush x:Key="NextBorderBrush" Color="#2D3748" />
     <SolidColorBrush x:Key="NextAccentBrush" Color="#3B82F6" />
 
@@ -13,6 +15,35 @@
     <Style TargetType="{x:Type Menu}">
         <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type ToolBarPanel}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+    </Style>
+    <Style TargetType="{x:Type ToolBar}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type StatusBar}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextMutedBrush}" />
+    </Style>
+    <Style TargetType="{x:Type TabControl}">
+        <Setter Property="Background" Value="{StaticResource NextBgBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+    </Style>
+    <Style TargetType="{x:Type TabItem}">
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type ListView}">
+        <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+    </Style>
+    <Style TargetType="{x:Type GridViewColumnHeader}">
+        <Setter Property="Background" Value="{StaticResource NextElevatedBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
     </Style>
     <Style TargetType="{x:Type DataGrid}">
         <Setter Property="Background" Value="{StaticResource NextSurfaceBrush}" />
@@ -26,6 +57,15 @@
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
     </Style>
+    <Style TargetType="{x:Type TextBlock}">
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type Label}">
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
+    <Style TargetType="{x:Type CheckBox}">
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+    </Style>
     <Style TargetType="{x:Type TextBox}">
         <Setter Property="Background" Value="#0E121A" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
@@ -33,8 +73,11 @@
         <Setter Property="CaretBrush" Value="{StaticResource NextTextBrush}" />
     </Style>
     <Style TargetType="{x:Type Button}">
-        <Setter Property="Background" Value="#252E3F" />
+        <Setter Property="Background" Value="{StaticResource NextElevatedBrush}" />
         <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+    </Style>
+    <Style TargetType="{x:Type GridSplitter}">
+        <Setter Property="Background" Value="{StaticResource NextBorderBrush}" />
     </Style>
 </ResourceDictionary>
