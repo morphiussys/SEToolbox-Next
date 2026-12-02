@@ -303,6 +303,8 @@ namespace SEToolbox.Studio.ViewModels
         public ICommand RegeneratePlanetCommand { get; }
         public ICommand ReplaceCubesCommand { get; }
         public ICommand ApplyCubeColorCommand { get; }
+        public ICommand PickCubeColorCommand { get; }
+        public ICommand RecolorMatchingCubesCommand { get; }
         public ICommand AssignCubeOwnerCommand { get; }
         public ICommand AssignCubeBuiltByCommand { get; }
         public ICommand AddCubeInventoryCommand { get; }
@@ -360,6 +362,8 @@ namespace SEToolbox.Studio.ViewModels
             RegeneratePlanetCommand = new RelayCommand(_ => RegenerateSelectedPlanet(), _ => IsPlanetSelected && SelectedDetail != null);
             ReplaceCubesCommand = new RelayCommand(_ => ReplaceSelectedCubes(), _ => IsGridSelected && HasSelectedCube && !string.IsNullOrWhiteSpace(ReplaceToSubtype));
             ApplyCubeColorCommand = new RelayCommand(_ => ApplySelectedCubeColor(), _ => IsGridSelected && HasSelectedCube);
+            PickCubeColorCommand = new RelayCommand(_ => PickAndApplyCubeColor(), _ => IsGridSelected && HasSelectedCube);
+            RecolorMatchingCubesCommand = new RelayCommand(_ => RecolorMatchingCubes(), _ => IsGridSelected && HasSelectedCube);
             AssignCubeOwnerCommand = new RelayCommand(_ => SetSelectedCubeOwner(SelectedPlayer?.IdentityId ?? 0), _ => IsGridSelected && HasSelectedCube);
             AssignCubeBuiltByCommand = new RelayCommand(_ => AssignSelectedCubeBuiltBy(), _ => IsGridSelected && HasSelectedCube);
             AddCubeInventoryCommand = new RelayCommand(_ => AddCubeInventory(), _ => IsGridSelected && HasSelectedCube);
@@ -901,6 +905,38 @@ namespace SEToolbox.Studio.ViewModels
             {
                 StatusText = $"Colored {SelectedCube.FriendlyName} RGB({CubeColorR},{CubeColorG},{CubeColorB}).";
                 OnPropertyChanged(nameof(IsModified));
+                _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+            }
+        }
+
+        private void PickAndApplyCubeColor()
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            using (var dlg = new System.Windows.Forms.ColorDialog
+            {
+                FullOpen = true,
+                Color = System.Drawing.Color.FromArgb(SelectedCube.ColorR, SelectedCube.ColorG, SelectedCube.ColorB)
+            })
+            {
+                if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
+                    CubeColorR = dlg.Color.R;
+                    CubeColorG = dlg.Color.G;
+                    CubeColorB = dlg.Color.B;
+                    ApplySelectedCubeColor();
+                }
+            }
+        }
+
+        private void RecolorMatchingCubes()
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            int count = _session.SetMatchingCubesColor(SelectedEntity.EntityId, SelectedCube.SubtypeName, CubeColorR, CubeColorG, CubeColorB);
+            if (count > 0)
+            {
+                StatusText = $"Recolored {count:#,##0} '{SelectedCube.FriendlyName}' block(s) to RGB({CubeColorR},{CubeColorG},{CubeColorB}).";
+                OnPropertyChanged(nameof(IsModified));
+                _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
             }
         }
 

@@ -59,6 +59,11 @@ namespace SEToolbox.Core.Kernel
         public int MinY => Min.Y;
         public int MinZ => Min.Z;
         public string SkinSubtypeId { get; set; }
+        public string IconPath { get; set; }
+        public byte ColorR { get; set; }
+        public byte ColorG { get; set; }
+        public byte ColorB { get; set; }
+        public string ColorHex => $"#{ColorR:X2}{ColorG:X2}{ColorB:X2}";
     }
 
     public sealed class GridInspection

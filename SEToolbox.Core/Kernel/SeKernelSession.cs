@@ -311,6 +311,12 @@ namespace SEToolbox.Core.Kernel
                         if (b.IntegrityPercent < 0.9999f) result.DamagedCount++;
                         if (b.BuildPercent < 0.9999f) result.IncompleteCount++;
 
+                        string iconRel = def?.Icons != null && def.Icons.Length > 0 ? def.Icons[0] : null;
+                        string iconFull = !string.IsNullOrWhiteSpace(iconRel) && !string.IsNullOrEmpty(SeKernelHost.ContentPath)
+                            ? Path.Combine(SeKernelHost.ContentPath, iconRel)
+                            : null;
+                        var rgb = SeHsvToRgb(b.ColorMaskHSV);
+
                         result.Cubes.Add(new CubeSummary
                         {
                             EntityId = b.EntityId,
@@ -322,7 +328,11 @@ namespace SEToolbox.Core.Kernel
                             OwnerId = b.Owner,
                             BuiltById = b.BuiltBy,
                             Min = b.Min,
-                            SkinSubtypeId = b.SkinSubtypeId
+                            SkinSubtypeId = b.SkinSubtypeId,
+                            IconPath = iconFull,
+                            ColorR = rgb.R,
+                            ColorG = rgb.G,
+                            ColorB = rgb.B
                         });
                     }
                 }
@@ -1481,6 +1491,51 @@ namespace SEToolbox.Core.Kernel
             target.ColorMaskHSV = SeImporters.RgbBytesToSeHsv(r, g, b);
             IsModified = true;
             return true;
+        }
+
+        public int SetMatchingCubesColor(long gridId, string subtypeName, byte r, byte g, byte b)
+        {
+            var grid = FindGrid(gridId);
+            if (grid?.CubeBlocks == null || string.IsNullOrWhiteSpace(subtypeName)) return 0;
+
+            var hsv = SeImporters.RgbBytesToSeHsv(r, g, b);
+            int count = 0;
+            foreach (var c in grid.CubeBlocks)
+            {
+                if (string.Equals(c.SubtypeName, subtypeName, StringComparison.OrdinalIgnoreCase))
+                {
+                    c.ColorMaskHSV = hsv;
+                    count++;
+                }
+            }
+            if (count > 0) IsModified = true;
+            return count;
+        }
+
+        private static (byte R, byte G, byte B) SeHsvToRgb(VRage.SerializableVector3 hsvOffset)
+        {
+            float h = ((hsvOffset.X % 1f) + 1f) % 1f;
+            float s = Math.Max(0f, Math.Min(1f, hsvOffset.Y + 0.8f));
+            float v = Math.Max(0f, Math.Min(1f, hsvOffset.Z + 0.45f));
+
+            float c = v * s;
+            float x = c * (1f - Math.Abs((h * 6f) % 2f - 1f));
+            float m = v - c;
+            float r1 = 0, g1 = 0, b1 = 0;
+            int sector = (int)(h * 6f);
+            switch (sector)
+            {
+                case 0: r1 = c; g1 = x; b1 = 0; break;
+                case 1: r1 = x; g1 = c; b1 = 0; break;
+                case 2: r1 = 0; g1 = c; b1 = x; break;
+                case 3: r1 = 0; g1 = x; b1 = c; break;
+                case 4: r1 = x; g1 = 0; b1 = c; break;
+                default: r1 = c; g1 = 0; b1 = x; break;
+            }
+            return (
+                (byte)Math.Round((r1 + m) * 255f),
+                (byte)Math.Round((g1 + m) * 255f),
+                (byte)Math.Round((b1 + m) * 255f));
         }
 
         public bool SetCubeBuiltBy(long gridId, int minX, int minY, int minZ, string subtypeName, long builtById)

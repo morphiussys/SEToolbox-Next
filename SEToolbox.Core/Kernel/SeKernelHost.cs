@@ -36,6 +36,28 @@ namespace SEToolbox.Core.Kernel
 
         public static bool IsInitialized => _initialized;
 
+        public static byte[] ReadContentBytes(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            try
+            {
+                Initialize();
+                using (var stream = MyFileSystem.OpenRead(path))
+                {
+                    if (stream == null) return null;
+                    using (var ms = new MemoryStream())
+                    {
+                        stream.CopyTo(ms);
+                        return ms.ToArray();
+                    }
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         public static void Configure(string binPath, string contentPath, string userDataPath)
         {
             lock (SyncLock)

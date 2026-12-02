@@ -4,6 +4,7 @@
     <TargetFramework>net48</TargetFramework>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
     <ApplicationIcon>..\SEToolbox\app.ico</ApplicationIcon>
     <Platforms>AnyCPU;x64</Platforms>
@@ -27,6 +28,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SEToolbox.Core\SEToolbox.Core.csproj" />
+    <ProjectReference Include="..\SEToolbox.Image.Library\SEToolbox.ImageLibrary.csproj" />
   </ItemGroup>
 
   <ItemGroup>
