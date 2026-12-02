@@ -55,6 +55,9 @@ namespace SEToolbox.Core.Kernel
         public long OwnerId { get; set; }
         public long BuiltById { get; set; }
         public Vector3I Min { get; set; }
+        public int MinX => Min.X;
+        public int MinY => Min.Y;
+        public int MinZ => Min.Z;
         public string SkinSubtypeId { get; set; }
     }
 

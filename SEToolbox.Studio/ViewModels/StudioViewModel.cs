@@ -50,6 +50,10 @@ namespace SEToolbox.Studio.ViewModels
         public ObservableCollection<EntitySummary> FilteredEntities { get; } = new ObservableCollection<EntitySummary>();
         public ObservableCollection<CubeSummary> FilteredCubes { get; } = new ObservableCollection<CubeSummary>();
         public ObservableCollection<BlueprintEntry> FilteredBlueprints { get; } = new ObservableCollection<BlueprintEntry>();
+        public ObservableCollection<PbScriptEntry> PbScripts { get; } = new ObservableCollection<PbScriptEntry>();
+        public ObservableCollection<CustomDataEntry> CustomDataItems { get; } = new ObservableCollection<CustomDataEntry>();
+        public ObservableCollection<OwnerPcuSummary> OwnerPcus { get; } = new ObservableCollection<OwnerPcuSummary>();
+        public string[] AvailableSkins => GridCustomizerService.CommonArmorSkins;
 
         private WorldInfo _selectedWorld;
         public WorldInfo SelectedWorld
@@ -153,6 +157,42 @@ namespace SEToolbox.Studio.ViewModels
             set { _selectedBlueprint = value; OnPropertyChanged(); }
         }
 
+        private CubeSummary _selectedCube;
+        public CubeSummary SelectedCube
+        {
+            get => _selectedCube;
+            set { _selectedCube = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasSelectedCube)); }
+        }
+        public bool HasSelectedCube => SelectedCube != null;
+
+        private string _selectedSkin = string.Empty;
+        public string SelectedSkin
+        {
+            get => _selectedSkin;
+            set { _selectedSkin = value ?? string.Empty; OnPropertyChanged(); }
+        }
+
+        private PbScriptEntry _selectedPb;
+        public PbScriptEntry SelectedPb
+        {
+            get => _selectedPb;
+            set { _selectedPb = value; OnPropertyChanged(); }
+        }
+
+        private CustomDataEntry _selectedCustomData;
+        public CustomDataEntry SelectedCustomData
+        {
+            get => _selectedCustomData;
+            set { _selectedCustomData = value; OnPropertyChanged(); }
+        }
+
+        private string _customDataFilter = string.Empty;
+        public string CustomDataFilter
+        {
+            get => _customDataFilter;
+            set { _customDataFilter = value ?? string.Empty; OnPropertyChanged(); RefreshCustomDataItems(); }
+        }
+
         private string _statusText = "Ready — Select a world to begin";
         public string StatusText
         {
@@ -195,6 +235,27 @@ namespace SEToolbox.Studio.ViewModels
         public ICommand ApplyCharacterStatsCommand { get; }
         public ICommand ApplyFloatingAmountCommand { get; }
 
+        // Grid / Construct Actions
+        public ICommand ConvertToStationCommand { get; }
+        public ICommand ConvertToShipCommand { get; }
+        public ICommand ConvertHeavyArmorCommand { get; }
+        public ICommand ConvertLightArmorCommand { get; }
+        public ICommand SetGrid100BuildCommand { get; }
+        public ICommand SetGrid0BuildCommand { get; }
+        public ICommand EnableInertiaTensorCommand { get; }
+        public ICommand SnapToPlanetCommand { get; }
+
+        // Cube Actions
+        public ICommand DeleteSelectedCubeCommand { get; }
+        public ICommand NeutralizeCubeOwnerCommand { get; }
+        public ICommand CompleteCubeBuildCommand { get; }
+        public ICommand SkeletonCubeBuildCommand { get; }
+
+        // Grid Customizer
+        public ICommand ApplySkinCommand { get; }
+        public ICommand SavePbScriptCommand { get; }
+        public ICommand SaveCustomDataCommand { get; }
+
         public StudioViewModel()
         {
             LoadWorldCommand = new RelayCommand(async _ => await LoadSelectedWorldAsync(), _ => SelectedWorld != null && !IsBusy);
@@ -212,6 +273,24 @@ namespace SEToolbox.Studio.ViewModels
             ApplyPlanetCommand = new RelayCommand(_ => ApplyPlanet(), _ => IsPlanetSelected && SelectedDetail != null);
             ApplyCharacterStatsCommand = new RelayCommand(_ => ApplyCharacterStats(), _ => IsCharacterSelected && SelectedDetail != null);
             ApplyFloatingAmountCommand = new RelayCommand(_ => ApplyFloatingAmount(), _ => IsFloatingSelected && SelectedDetail != null);
+
+            ConvertToStationCommand = new RelayCommand(_ => RunGridAction(() => _session.ConvertGridStatic(SelectedEntity.EntityId, true), "Converted to Station."), _ => IsGridSelected);
+            ConvertToShipCommand = new RelayCommand(_ => RunGridAction(() => _session.ConvertGridStatic(SelectedEntity.EntityId, false), "Converted to Ship."), _ => IsGridSelected);
+            ConvertHeavyArmorCommand = new RelayCommand(_ => RunGridCountAction(() => _session.ConvertGridArmor(SelectedEntity.EntityId, true), "blocks to Heavy Armor"), _ => IsGridSelected);
+            ConvertLightArmorCommand = new RelayCommand(_ => RunGridCountAction(() => _session.ConvertGridArmor(SelectedEntity.EntityId, false), "blocks to Light Armor"), _ => IsGridSelected);
+            SetGrid100BuildCommand = new RelayCommand(_ => RunGridCountAction(() => _session.SetGridBuildPercent(SelectedEntity.EntityId, 1.0f), "blocks set to 100%"), _ => IsGridSelected);
+            SetGrid0BuildCommand = new RelayCommand(_ => RunGridCountAction(() => _session.SetGridBuildPercent(SelectedEntity.EntityId, 0.005f), "blocks set to 0% framework"), _ => IsGridSelected);
+            EnableInertiaTensorCommand = new RelayCommand(_ => RunGridCountAction(() => _session.EnableGridInertiaTensor(SelectedEntity.EntityId), "rotors/pistons enabled Inertia Tensor"), _ => IsGridSelected);
+            SnapToPlanetCommand = new RelayCommand(_ => RunGridAction(() => _session.SnapGridAboveNearestPlanet(SelectedEntity.EntityId, 150.0), "Snapped grid +150m above nearest planet."), _ => IsGridSelected);
+
+            DeleteSelectedCubeCommand = new RelayCommand(_ => DeleteSelectedCube(), _ => IsGridSelected && HasSelectedCube);
+            NeutralizeCubeOwnerCommand = new RelayCommand(_ => SetSelectedCubeOwner(0), _ => IsGridSelected && HasSelectedCube);
+            CompleteCubeBuildCommand = new RelayCommand(_ => SetSelectedCubeBuild(1.0f), _ => IsGridSelected && HasSelectedCube);
+            SkeletonCubeBuildCommand = new RelayCommand(_ => SetSelectedCubeBuild(0.005f), _ => IsGridSelected && HasSelectedCube);
+
+            ApplySkinCommand = new RelayCommand(_ => ApplySkin(), _ => IsGridSelected);
+            SavePbScriptCommand = new RelayCommand(_ => SavePbScript(), _ => SelectedPb != null);
+            SaveCustomDataCommand = new RelayCommand(_ => SaveCustomData(), _ => SelectedCustomData != null);
         }
 
         public async Task InitializeAsync()
@@ -313,6 +392,7 @@ namespace SEToolbox.Studio.ViewModels
                 CurrentInspection = inspectTask.Result;
                 _allCubes = inspectTask.Result?.Cubes ?? new List<CubeSummary>();
                 ApplyCubeFilter();
+                RefreshCustomizerLists();
 
                 var meshData = meshTask.Result;
                 var modelGroup = await Task.Run(() => BuildFrozenWpfModel(meshData), ct);
@@ -445,6 +525,113 @@ namespace SEToolbox.Studio.ViewModels
             if (SelectedDetail == null) return;
             if (_session.UpdateFloatingAmount(SelectedDetail.EntityId, SelectedDetail.FloatingAmount))
                 RefreshAfterEdit($"Updated {SelectedDetail.FloatingItemSubtype} amount to {SelectedDetail.FloatingAmount}.");
+        }
+
+        private void RunGridAction(Func<bool> action, string successMsg)
+        {
+            if (SelectedEntity == null) return;
+            if (action())
+            {
+                SelectedDetail = _session.GetEntityDetail(SelectedEntity.EntityId);
+                RefreshAfterEdit(successMsg);
+                _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+            }
+        }
+
+        private void RunGridCountAction(Func<int> action, string suffix)
+        {
+            if (SelectedEntity == null) return;
+            int count = action();
+            RefreshAfterEdit($"{count:#,##0} {suffix}.");
+            _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+        }
+
+        private void DeleteSelectedCube()
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            if (_session.DeleteCube(SelectedEntity.EntityId, SelectedCube.MinX, SelectedCube.MinY, SelectedCube.MinZ, SelectedCube.SubtypeName))
+            {
+                RefreshAfterEdit($"Deleted cube {SelectedCube.FriendlyName}.");
+                _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+            }
+        }
+
+        private void SetSelectedCubeOwner(long ownerId)
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            if (_session.SetCubeOwner(SelectedEntity.EntityId, SelectedCube.MinX, SelectedCube.MinY, SelectedCube.MinZ, SelectedCube.SubtypeName, ownerId))
+            {
+                StatusText = $"Set {SelectedCube.FriendlyName} owner to {ownerId}.";
+                OnPropertyChanged(nameof(IsModified));
+                _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+            }
+        }
+
+        private void SetSelectedCubeBuild(float pct)
+        {
+            if (SelectedEntity == null || SelectedCube == null) return;
+            if (_session.SetCubeBuildPercent(SelectedEntity.EntityId, SelectedCube.MinX, SelectedCube.MinY, SelectedCube.MinZ, SelectedCube.SubtypeName, pct))
+            {
+                StatusText = $"Set {SelectedCube.FriendlyName} build to {pct * 100:0}%.";
+                OnPropertyChanged(nameof(IsModified));
+                _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+            }
+        }
+
+        private void RefreshCustomizerLists()
+        {
+            PbScripts.Clear();
+            OwnerPcus.Clear();
+            if (SelectedEntity == null || !IsGridSelected)
+            {
+                CustomDataItems.Clear();
+                return;
+            }
+
+            foreach (var pb in _session.GetProgrammableBlocks(SelectedEntity.EntityId))
+                PbScripts.Add(pb);
+            SelectedPb = PbScripts.FirstOrDefault();
+
+            foreach (var pcu in _session.GetOwnerPcu(SelectedEntity.EntityId))
+                OwnerPcus.Add(pcu);
+
+            RefreshCustomDataItems();
+        }
+
+        private void RefreshCustomDataItems()
+        {
+            CustomDataItems.Clear();
+            if (SelectedEntity == null || !IsGridSelected) return;
+            foreach (var cd in _session.GetCustomDataBlocks(SelectedEntity.EntityId, CustomDataFilter))
+                CustomDataItems.Add(cd);
+            SelectedCustomData = CustomDataItems.FirstOrDefault();
+        }
+
+        private void ApplySkin()
+        {
+            if (SelectedEntity == null) return;
+            int changed = _session.ApplyArmorSkin(SelectedEntity.EntityId, SelectedSkin);
+            StatusText = $"Applied skin '{(string.IsNullOrWhiteSpace(SelectedSkin) ? "<Cleared>" : SelectedSkin)}' to {changed:#,##0} block(s).";
+            OnPropertyChanged(nameof(IsModified));
+            _ = LoadSelectedEntityDetailsAsync(SelectedEntity);
+        }
+
+        private void SavePbScript()
+        {
+            if (_session.SaveProgrammableBlockScript(SelectedPb, SelectedPb?.Program))
+            {
+                StatusText = $"Saved script on {SelectedPb.BlockName}.";
+                OnPropertyChanged(nameof(IsModified));
+            }
+        }
+
+        private void SaveCustomData()
+        {
+            if (_session.SaveCustomData(SelectedCustomData, SelectedCustomData?.CustomData))
+            {
+                StatusText = $"Saved CustomData on {SelectedCustomData.BlockName}.";
+                OnPropertyChanged(nameof(IsModified));
+            }
         }
 
         private void RefreshAfterEdit(string status)

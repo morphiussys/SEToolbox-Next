@@ -39,6 +39,10 @@ namespace SEToolbox.Studio
                         StudioTabs.SelectedIndex = 2;
                         e.Handled = true;
                         break;
+                    case Key.D4:
+                        StudioTabs.SelectedIndex = 3;
+                        e.Handled = true;
+                        break;
                     case Key.B:
                         OpenBlueprints();
                         e.Handled = true;

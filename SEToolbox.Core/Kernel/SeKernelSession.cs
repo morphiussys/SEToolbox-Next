@@ -501,7 +501,6 @@ namespace SEToolbox.Core.Kernel
             var grids = BlueprintLibraryService.CloneGridsAtPosition(bpFilePath, position);
             if (grids.Count == 0) return 0;
 
-            _sector.SectorObjects.AddRange(grids);
             _undoManager.Execute(new DelegateUndoAction(
                 $"Import blueprint ({grids.Count} grid(s))",
                 () => { foreach (var g in grids) _sector.SectorObjects.Add(g); },
@@ -972,13 +971,217 @@ namespace SEToolbox.Core.Kernel
                 }
             };
 
-            _sector.SectorObjects.Add(floating);
             _undoManager.Execute(new DelegateUndoAction(
                 $"Create {subtypeName} x{amount}",
                 () => _sector.SectorObjects.Add(floating),
                 () => _sector.SectorObjects.Remove(floating)));
             IsModified = true;
             return floating.EntityId;
+        }
+
+        // --- Grid Customizer, Construct & Cube Actions ---
+
+        public int ApplyArmorSkin(long gridEntityId, string skinSubtypeId)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid == null) return 0;
+            int changed = GridCustomizerService.ApplyArmorSkin(new[] { grid }, skinSubtypeId);
+            if (changed > 0) IsModified = true;
+            return changed;
+        }
+
+        public List<PbScriptEntry> GetProgrammableBlocks(long gridEntityId)
+        {
+            var grid = FindGrid(gridEntityId);
+            return grid == null ? new List<PbScriptEntry>() : GridCustomizerService.ExtractProgrammableBlocks(new[] { grid });
+        }
+
+        public bool SaveProgrammableBlockScript(PbScriptEntry entry, string newProgram)
+        {
+            if (entry == null) return false;
+            if (GridCustomizerService.UpdateProgrammableBlockScript(entry, newProgram))
+            {
+                IsModified = true;
+                return true;
+            }
+            return false;
+        }
+
+        public List<CustomDataEntry> GetCustomDataBlocks(long gridEntityId, string filter = null)
+        {
+            var grid = FindGrid(gridEntityId);
+            return grid == null ? new List<CustomDataEntry>() : GridCustomizerService.FindCustomDataBlocks(new[] { grid }, filter);
+        }
+
+        public bool SaveCustomData(CustomDataEntry entry, string newCustomData)
+        {
+            if (entry?.Block == null) return false;
+            entry.Block.PublicDescription = newCustomData ?? string.Empty;
+            entry.CustomData = entry.Block.PublicDescription;
+            IsModified = true;
+            return true;
+        }
+
+        public List<OwnerPcuSummary> GetOwnerPcu(long gridEntityId)
+        {
+            var grid = FindGrid(gridEntityId);
+            return grid == null ? new List<OwnerPcuSummary>() : GridCustomizerService.ComputePcuByOwner(new[] { grid });
+        }
+
+        public bool ConvertGridStatic(long gridEntityId, bool isStatic)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid == null || grid.IsStatic == isStatic) return false;
+
+            bool prev = grid.IsStatic;
+            grid.IsStatic = isStatic;
+            if (isStatic)
+            {
+                grid.LinearVelocity = Vector3.Zero;
+                grid.AngularVelocity = Vector3.Zero;
+            }
+            _undoManager.Execute(new DelegateUndoAction(
+                isStatic ? $"Convert {grid.DisplayName} to Station" : $"Convert {grid.DisplayName} to Ship",
+                () => grid.IsStatic = isStatic,
+                () => grid.IsStatic = prev));
+            IsModified = true;
+            return true;
+        }
+
+        public int ConvertGridArmor(long gridEntityId, bool toHeavy)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid?.CubeBlocks == null) return 0;
+
+            int changed = 0;
+            foreach (var b in grid.CubeBlocks)
+            {
+                if (string.IsNullOrEmpty(b.SubtypeName)) continue;
+                if (toHeavy && b.SubtypeName.Contains("LightArmor"))
+                {
+                    b.SubtypeName = b.SubtypeName.Replace("LightArmor", "HeavyArmor");
+                    changed++;
+                }
+                else if (!toHeavy && b.SubtypeName.Contains("HeavyArmor"))
+                {
+                    b.SubtypeName = b.SubtypeName.Replace("HeavyArmor", "LightArmor");
+                    changed++;
+                }
+            }
+            if (changed > 0) IsModified = true;
+            return changed;
+        }
+
+        public int SetGridBuildPercent(long gridEntityId, float buildPercent)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid?.CubeBlocks == null) return 0;
+
+            float clamped = Math.Max(0.005f, Math.Min(1.0f, buildPercent));
+            int changed = 0;
+            foreach (var b in grid.CubeBlocks)
+            {
+                b.BuildPercent = clamped;
+                b.IntegrityPercent = clamped;
+                changed++;
+            }
+            if (changed > 0) IsModified = true;
+            return changed;
+        }
+
+        public int EnableGridInertiaTensor(long gridEntityId)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid?.CubeBlocks == null) return 0;
+
+            int count = 0;
+            foreach (var b in grid.CubeBlocks)
+            {
+                if (b is MyObjectBuilder_MotorStator stator && !stator.ShareInertiaTensor)
+                {
+                    stator.ShareInertiaTensor = true;
+                    count++;
+                }
+                else if (b is MyObjectBuilder_PistonBase piston && !piston.ShareInertiaTensor)
+                {
+                    piston.ShareInertiaTensor = true;
+                    count++;
+                }
+            }
+            if (count > 0) IsModified = true;
+            return count;
+        }
+
+        public bool SnapGridAboveNearestPlanet(long gridEntityId, double clearanceMeters = 150.0)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid?.PositionAndOrientation == null || _sector?.SectorObjects == null) return false;
+
+            var gridPos = (Vector3D)grid.PositionAndOrientation.Value.Position;
+            MyObjectBuilder_Planet nearest = null;
+            double nearestDist = double.MaxValue;
+
+            foreach (var planet in _sector.SectorObjects.OfType<MyObjectBuilder_Planet>())
+            {
+                if (!planet.PositionAndOrientation.HasValue) continue;
+                double d = Vector3D.Distance(gridPos, (Vector3D)planet.PositionAndOrientation.Value.Position);
+                if (d < nearestDist)
+                {
+                    nearestDist = d;
+                    nearest = planet;
+                }
+            }
+
+            if (nearest == null || !nearest.PositionAndOrientation.HasValue) return false;
+
+            var planetPos = (Vector3D)nearest.PositionAndOrientation.Value.Position;
+            var newPos = GpsCoordinate.ComputePlanetSnapPosition(gridPos, planetPos, nearest.Radius, clearanceMeters);
+            return UpdateEntityPosition(gridEntityId, newPos.X, newPos.Y, newPos.Z);
+        }
+
+        public bool DeleteCube(long gridEntityId, int minX, int minY, int minZ, string subtypeName)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid?.CubeBlocks == null) return false;
+
+            var target = grid.CubeBlocks.FirstOrDefault(b => b.Min.X == minX && b.Min.Y == minY && b.Min.Z == minZ && b.SubtypeName == subtypeName);
+            if (target == null) return false;
+
+            grid.CubeBlocks.Remove(target);
+            _undoManager.Execute(new DelegateUndoAction(
+                $"Delete cube {subtypeName}",
+                () => grid.CubeBlocks.Remove(target),
+                () => grid.CubeBlocks.Add(target)));
+            IsModified = true;
+            return true;
+        }
+
+        public bool SetCubeOwner(long gridEntityId, int minX, int minY, int minZ, string subtypeName, long ownerId)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid?.CubeBlocks == null) return false;
+
+            var target = grid.CubeBlocks.FirstOrDefault(b => b.Min.X == minX && b.Min.Y == minY && b.Min.Z == minZ && b.SubtypeName == subtypeName);
+            if (target == null) return false;
+
+            target.Owner = ownerId;
+            IsModified = true;
+            return true;
+        }
+
+        public bool SetCubeBuildPercent(long gridEntityId, int minX, int minY, int minZ, string subtypeName, float buildPercent)
+        {
+            var grid = FindGrid(gridEntityId);
+            if (grid?.CubeBlocks == null) return false;
+
+            var target = grid.CubeBlocks.FirstOrDefault(b => b.Min.X == minX && b.Min.Y == minY && b.Min.Z == minZ && b.SubtypeName == subtypeName);
+            if (target == null) return false;
+
+            float clamped = Math.Max(0.005f, Math.Min(1.0f, buildPercent));
+            target.BuildPercent = clamped;
+            target.IntegrityPercent = clamped;
+            IsModified = true;
+            return true;
         }
     }
 }

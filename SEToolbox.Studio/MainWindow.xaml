@@ -22,34 +22,27 @@
 
         <!-- Top Action Bar -->
         <Border Grid.Row="1" Background="#151922" BorderBrush="#2C3340" BorderThickness="0,1,0,1" Padding="12,8">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <ComboBox ItemsSource="{Binding Worlds}" SelectedItem="{Binding SelectedWorld}" DisplayMemberPath="Name" Width="220" Margin="0,2,8,2" />
+                <ui:Button Content="Load World" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding LoadWorldCommand}" Appearance="Primary" Margin="0,2,6,2" />
+                <ui:Button Content="Save" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveWorldCommand}" Appearance="Secondary" Margin="0,2,6,2" />
+                <ui:Button Content="Undo" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}" Appearance="Secondary" Margin="0,2,4,2" />
+                <ui:Button Content="Redo" Icon="{ui:SymbolIcon ArrowRedo24}" Command="{Binding RedoCommand}" Appearance="Secondary" Margin="0,2,8,2" />
+                <ui:Button Content="Blueprints" ToolTip="Blueprint Library (Ctrl+B)" Icon="{ui:SymbolIcon Grid24}" Click="BlueprintsButton_Click" Appearance="Secondary" Margin="0,2,6,2" />
+                <ui:Button Content="Import / Export" ToolTip="Import / Export / Create (Ctrl+Shift+E)" Icon="{ui:SymbolIcon ArrowSwap24}" Click="ImportExportButton_Click" Appearance="Secondary" Margin="0,2,6,2" />
+                <ui:Button Content="World Tools" ToolTip="World Diagnostics &amp; Cleanup (Ctrl+Shift+D)" Icon="{ui:SymbolIcon ShieldCheckmark24}" Click="DiagnosticsButton_Click" Appearance="Secondary" Margin="0,2,10,2" />
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ComboBox ItemsSource="{Binding Worlds}" SelectedItem="{Binding SelectedWorld}" DisplayMemberPath="Name" Width="250" Margin="0,0,8,0" />
-                    <ui:Button Content="Load World" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding LoadWorldCommand}" Appearance="Primary" Margin="0,0,6,0" />
-                    <ui:Button Content="Save" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveWorldCommand}" Appearance="Secondary" Margin="0,0,10,0" />
-                    <ui:Button Content="Undo" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}" Appearance="Secondary" Margin="0,0,4,0" />
-                    <ui:Button Content="Redo" Icon="{ui:SymbolIcon ArrowRedo24}" Command="{Binding RedoCommand}" Appearance="Secondary" Margin="0,0,8,0" />
-                    <ui:Button Content="Blueprints (Ctrl+B)" Icon="{ui:SymbolIcon Grid24}" Click="BlueprintsButton_Click" Appearance="Secondary" Margin="0,0,6,0" />
-                    <ui:Button Content="Import / Export (Ctrl+Shift+E)" Icon="{ui:SymbolIcon ArrowSwap24}" Click="ImportExportButton_Click" Appearance="Secondary" Margin="0,0,6,0" />
-                    <ui:Button Content="World Tools (Ctrl+Shift+D)" Icon="{ui:SymbolIcon ShieldCheckmark24}" Click="DiagnosticsButton_Click" Appearance="Secondary" Margin="0,0,10,0" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right"
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-                    <ui:Button Content="Repair" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,0,6,0"
+                    <Border Width="1" Height="22" Background="#2C3340" Margin="2,0,10,0" />
+                    <ui:Button Content="Repair" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
                                Visibility="{Binding IsGridSelected, Converter={StaticResource BoolToVis}}" />
-                    <ui:Button Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopGridCommand}" Appearance="Secondary" Margin="0,0,6,0"
+                    <ui:Button Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
                                Visibility="{Binding IsGridSelected, Converter={StaticResource BoolToVis}}" />
-                    <ui:Button Content="Copy GPS" Icon="{ui:SymbolIcon Location24}" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,0,6,0" />
-                    <ui:Button Content="Delete" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" />
+                    <ui:Button Content="Copy GPS" Icon="{ui:SymbolIcon Location24}" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,2,6,2" />
+                    <ui:Button Content="Delete" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" Margin="0,2,0,2" />
                 </StackPanel>
-            </Grid>
+            </WrapPanel>
         </Border>
 
         <!-- Main Split Workspace -->
@@ -197,6 +190,16 @@
                                                     <TextBlock Text="{Binding CurrentInspection.IncompleteCount, StringFormat='{}{0:#,##0}'}" Foreground="#E8EDF5" FontWeight="SemiBold" />
                                                 </StackPanel>
                                             </WrapPanel>
+                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                <ui:Button Content="To Ship" Command="{Binding ConvertToShipCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="To Station" Command="{Binding ConvertToStationCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Heavy Armor" Command="{Binding ConvertHeavyArmorCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Light Armor" Command="{Binding ConvertLightArmorCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="100% Build" Command="{Binding SetGrid100BuildCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="0% Framework" Command="{Binding SetGrid0BuildCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Inertia Tensor" Command="{Binding EnableInertiaTensorCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                                <ui:Button Content="Snap Planet (+150m)" Command="{Binding SnapToPlanetCommand}" Appearance="Secondary" Margin="0,0,6,6" />
+                                            </WrapPanel>
                                         </StackPanel>
                                     </Border>
 
@@ -323,10 +326,18 @@
                             <Grid Margin="8">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <ui:TextBox Grid.Row="0" PlaceholderText="Filter cubes..." Text="{Binding CubeFilter, UpdateSourceTrigger=PropertyChanged}" ClearButtonEnabled="True" Margin="0,0,0,8" />
-                                <ListView Grid.Row="1" ItemsSource="{Binding FilteredCubes}" Background="Transparent" BorderThickness="0"
+                                <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8"
+                                           Visibility="{Binding HasSelectedCube, Converter={StaticResource BoolToVis}}">
+                                    <ui:Button Content="Delete Cube" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteSelectedCubeCommand}" Appearance="Secondary" Margin="0,0,6,0" />
+                                    <ui:Button Content="Neutralize Owner" Icon="{ui:SymbolIcon Person24}" Command="{Binding NeutralizeCubeOwnerCommand}" Appearance="Secondary" Margin="0,0,6,0" />
+                                    <ui:Button Content="100% Build" Command="{Binding CompleteCubeBuildCommand}" Appearance="Secondary" Margin="0,0,6,0" />
+                                    <ui:Button Content="0% Framework" Command="{Binding SkeletonCubeBuildCommand}" Appearance="Secondary" />
+                                </WrapPanel>
+                                <ListView Grid.Row="2" ItemsSource="{Binding FilteredCubes}" SelectedItem="{Binding SelectedCube}" Background="Transparent" BorderThickness="0"
                                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                                     <ListView.View>
                                         <GridView>
@@ -346,6 +357,76 @@
                                 <helix:GridLinesVisual3D Width="220" Length="220" MinorDistance="5" MajorDistance="25" Thickness="0.12" Fill="#232B3A" />
                                 <ModelVisual3D Content="{Binding PreviewModel}" />
                             </helix:HelixViewport3D>
+                        </TabItem>
+
+                        <TabItem Header="Customizer (Ctrl+4)">
+                            <TabControl Margin="8" Background="Transparent" BorderThickness="0">
+                                <TabItem Header="Armor Skins">
+                                    <StackPanel Margin="12" MaxWidth="420" HorizontalAlignment="Left">
+                                        <TextBlock Text="SkinSubtypeId (leave blank to clear):" Foreground="#9CA3AF" Margin="0,0,0,6" />
+                                        <ComboBox ItemsSource="{Binding AvailableSkins}" Text="{Binding SelectedSkin, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" Margin="0,0,0,12" />
+                                        <ui:Button Content="Apply Skin to Grid" Icon="{ui:SymbolIcon Color24}" Command="{Binding ApplySkinCommand}" Appearance="Primary" HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                </TabItem>
+
+                                <TabItem Header="PB Scripts">
+                                    <Grid Margin="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ListBox Grid.Column="0" ItemsSource="{Binding PbScripts}" SelectedItem="{Binding SelectedPb}" DisplayMemberPath="BlockName" />
+                                        <Grid Grid.Column="2">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBox Grid.Row="0" Text="{Binding SelectedPb.Program, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12" />
+                                            <ui:Button Grid.Row="1" Content="Save Script" Icon="{ui:SymbolIcon Save24}" Command="{Binding SavePbScriptCommand}" Appearance="Primary" HorizontalAlignment="Right" Margin="0,8,0,0" />
+                                        </Grid>
+                                    </Grid>
+                                </TabItem>
+
+                                <TabItem Header="CustomData">
+                                    <Grid Margin="8">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <ui:TextBox Grid.Row="0" PlaceholderText="Filter blocks..." Text="{Binding CustomDataFilter, UpdateSourceTrigger=PropertyChanged}" ClearButtonEnabled="True" Margin="0,0,0,8" />
+                                        <Grid Grid.Row="1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="220" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <ListBox Grid.Column="0" ItemsSource="{Binding CustomDataItems}" SelectedItem="{Binding SelectedCustomData}" DisplayMemberPath="BlockName" />
+                                            <Grid Grid.Column="2">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBox Grid.Row="0" Text="{Binding SelectedCustomData.CustomData, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12" />
+                                                <ui:Button Grid.Row="1" Content="Save CustomData" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveCustomDataCommand}" Appearance="Primary" HorizontalAlignment="Right" Margin="0,8,0,0" />
+                                            </Grid>
+                                        </Grid>
+                                    </Grid>
+                                </TabItem>
+
+                                <TabItem Header="Owner PCU">
+                                    <ListView Margin="8" ItemsSource="{Binding OwnerPcus}">
+                                        <ListView.View>
+                                            <GridView>
+                                                <GridViewColumn Header="Owner ID" Width="180" DisplayMemberBinding="{Binding OwnerId}" />
+                                                <GridViewColumn Header="Grids" Width="80" DisplayMemberBinding="{Binding GridCount}" />
+                                                <GridViewColumn Header="Blocks" Width="90" DisplayMemberBinding="{Binding BlockCount}" />
+                                                <GridViewColumn Header="Total PCU" Width="110" DisplayMemberBinding="{Binding TotalPcu}" />
+                                            </GridView>
+                                        </ListView.View>
+                                    </ListView>
+                                </TabItem>
+                            </TabControl>
                         </TabItem>
                     </TabControl>
                 </Grid>
