@@ -194,6 +194,8 @@
 
         public ICommand SnapToPlanetCommand => new DelegateCommand(SnapToPlanetExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid && Selections.Count > 0);
 
+        public ICommand GridCustomizerCommand => new DelegateCommand(GridCustomizerExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
@@ -1183,6 +1185,18 @@
             }
             _dataModel.CalcDistances();
             IsModified = true;
+        }
+
+        public void GridCustomizerExecuted()
+        {
+            var grids = Selections.OfType<StructureCubeGridViewModel>().Any()
+                ? Selections.OfType<StructureCubeGridViewModel>().Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid).Where(g => g != null)
+                : Structures.OfType<StructureCubeGridViewModel>().Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid).Where(g => g != null);
+
+            var vm = new GridCustomizerViewModel(this, grids);
+            _dialogService.ShowDialog<WindowGridCustomizer>(this, vm);
+            if (vm.WasModified)
+                IsModified = true;
         }
 
         public bool GroupMoveCanExecute()
