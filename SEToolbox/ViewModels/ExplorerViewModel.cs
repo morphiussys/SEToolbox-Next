@@ -190,6 +190,8 @@
 
         public ICommand AnalyzeDependenciesCommand => new DelegateCommand(AnalyzeDependenciesExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
 
+        public ICommand TrashCleanerCommand => new DelegateCommand(TrashCleanerExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
@@ -1124,6 +1126,33 @@
             _dialogService.ShowDialog<WindowDependencyReport>(this, vm);
             if (vm.WasModified)
                 IsModified = true;
+        }
+
+        public void TrashCleanerExecuted()
+        {
+            var entities = _dataModel.ActiveWorld?.Checkpoint != null
+                ? _dataModel.Structures.Select(s => s.EntityBase).Where(e => e != null).ToList()
+                : new List<MyObjectBuilder_EntityBase>();
+            var players = Structures.OfType<StructureCharacterViewModel>()
+                .Where(c => c.DataModel.PositionAndOrientation.HasValue)
+                .Select(c => (Vector3D)c.DataModel.PositionAndOrientation.Value.Position)
+                .ToList();
+
+            var vm = new TrashCleanerViewModel(this, entities, players);
+            _dialogService.ShowDialog<WindowTrashCleaner>(this, vm);
+            if (vm.RemovedCount > 0)
+            {
+                var remaining = new HashSet<long>(entities.Select(e => e.EntityId));
+                for (int i = Structures.Count - 1; i >= 0; i--)
+                {
+                    if (!remaining.Contains(Structures[i].DataModel.EntityId))
+                    {
+                        _dataModel.Structures.Remove(Structures[i].DataModel);
+                        Structures.RemoveAt(i);
+                    }
+                }
+                IsModified = true;
+            }
         }
 
         public bool GroupMoveCanExecute()

@@ -21,6 +21,16 @@
     /// </summary>
     public partial class App : Application
     {
+        private static string GetArgValue(string[] args, string flag)
+        {
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (string.Equals(args[i], flag, System.StringComparison.OrdinalIgnoreCase))
+                    return args[i + 1];
+            }
+            return null;
+        }
+
         private CoreToolbox _toolboxApplication;
 
         private void OnStartup(object sender, StartupEventArgs e)
@@ -29,6 +39,19 @@
 
             Log.Init("./log.txt", appendLog);
             Log.Info("Starting.");
+
+            if (Enumerable.Contains(e.Args, "--clean"))
+            {
+                string worldPath = GetArgValue(e.Args, "--world");
+                bool dryRun = Enumerable.Contains(e.Args, "--dry-run");
+                bool backup = Enumerable.Contains(e.Args, "--backup");
+                int minBlocks = int.TryParse(GetArgValue(e.Args, "--min-blocks"), out int mb) ? mb : 15;
+                var rules = new TrashCleanRules { MinBlockCount = minBlocks };
+                int code = WorldCleanerService.RunCliClean(worldPath, rules, dryRun, backup, out string summary);
+                Log.Info(summary);
+                Shutdown(code);
+                return;
+            }
 
             var settings = GlobalSettings.Default;
 
