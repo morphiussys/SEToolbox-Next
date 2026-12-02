@@ -6,11 +6,16 @@ namespace SEToolbox.Support;
 
 public static partial class Log
 {
+    static readonly object _lock = new object();
     static StreamWriter writer;
 
     public static void Init(string fileName, bool appendFile = false)
     {
-        writer = new StreamWriter(fileName, appendFile);
+        lock (_lock)
+        {
+            writer?.Dispose();
+            writer = new StreamWriter(fileName, appendFile);
+        }
     }
 
     enum LogLevel
@@ -25,8 +30,11 @@ public static partial class Log
         var logStr = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {level,-5} [{threadStr}] - {message}";
         var exStr = exception == null ? null : $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {LogLevel.FATAL,-5} [{threadStr}] - {exception}";
 
-        lock (writer)
+        lock (_lock)
         {
+            if (writer == null)
+                return;
+
             writer.WriteLine(logStr);
 
             if (exStr != null)

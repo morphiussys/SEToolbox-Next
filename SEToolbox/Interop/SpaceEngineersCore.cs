@@ -55,7 +55,10 @@
             get => _singleton._manageDeleteVoxelList;
         }
 
-
+        public static string GetDataPathOrDefault(string key, string defaultValue)
+        {
+            return Resources.GetDataPathOrDefault(key, defaultValue);
+        }
 
         /// <summary>
         /// Forces static ctor to load stock defintiions.
@@ -107,7 +110,9 @@
 
             Log.Debug("Creating Steam service.");
 
-
+            // This will start the Steam Service, and Steam will think SE is running.
+            // TODO: we don't want to be doing this all the while SEToolbox is running,
+            // perhaps a once off during load to fetch of mods then disconnect/Dispose.
             _steamService = CreateSteamService();
             MyServiceManager.Instance.AddService(_steamService);
 
@@ -130,7 +135,7 @@
 
             Log.Debug("Load config.");
 
-            MySandboxGame.Config = new MyConfig("SpaceEngineers.cfg");
+            MySandboxGame.Config = new MyConfig("SpaceEngineers.cfg"); // TODO: Is specific to SE, not configurable to ME.
             MySandboxGame.Config.Load();
 
             Log.Debug("SetupPerGameSettings");
@@ -153,7 +158,8 @@
             Log.Debug("LoadLocalization");
 
             // Creating MySandboxGame will reset the CurrentUICulture, so I have to reapply it.
-            Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfoByIetfLanguageTag(GlobalSettings.Default.LanguageCode);
+            var langCode = string.IsNullOrWhiteSpace(GlobalSettings.Default.LanguageCode) ? "en-US" : GlobalSettings.Default.LanguageCode;
+            Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfoByIetfLanguageTag(langCode);
             SpaceEngineersApi.LoadLocalization();
 
             Log.Debug("Creating session.");
@@ -168,7 +174,10 @@
 
             session.Settings = new MyObjectBuilder_SessionSettings { EnableVoxelDestruction = true };
 
-
+            // Change for the Clone() method to use XML cloning instead of Protobuf because of issues with MyObjectBuilder_CubeGrid.Clone()
+            // TODO: ENABLE_PROTOBUFFERS_CLONING is a static readonly field. Setting these
+            // via reflection is not guaranteed to work and is blocked in newer runtimes.
+            ReflectionUtil.SetFieldValue(typeof(VRage.ObjectBuilders.Private.MyObjectBuilderSerializerKeen), "ENABLE_PROTOBUFFERS_CLONING", false);
 
             // Assign the instance back to the static.
             Sandbox.Game.World.MySession.Static = session;

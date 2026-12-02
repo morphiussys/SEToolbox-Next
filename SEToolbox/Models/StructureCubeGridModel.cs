@@ -246,20 +246,24 @@
             get { return Pilots > 0; }
         }
 
-                    public bool IsDamaged
-                    {
-                        get
-                        {
-                            return CubeGrid.CubeBlocks.Any(c => c.IntegrityPercent < 1.0f);
-                        }
-                    }
-                    public int DamageCount
-                    {
-                        get
-                        {
-                            return CubeGrid.CubeBlocks.Count(c => c.IntegrityPercent < 1.0f);
-                        }
-                    }
+        public bool IsDamaged
+        {
+            get
+            {
+                // TODO: check the CubeBlocks/ cube.IntegrityPercent
+                return true; //CubeGrid.Skeleton.Count > 0;
+            }
+        }
+
+        public int DamageCount
+        {
+            get
+            {
+                // TODO: create a seperate property for the CubeBlocks/ cube.IntegrityPercent
+                return CubeGrid.Skeleton?.Count ?? 0;
+            }
+        }
+
         public override double LinearVelocity
         {
             get { return CubeGrid.LinearVelocity.ToVector3().LinearVector(); }
@@ -610,7 +614,16 @@
                 Description = string.Format("{3} {0}×{1}×{2}", Scale.X, Scale.Y, Scale.Z, broadcastNames);
 
 
-
+            // TODO:
+            // Report:
+            // Reflectors On
+            // Mass:      9,999,999 Kg
+            // Speed:          0.0 m/s
+            // Power Usage:      0.05%
+            // Reactors:     12,999 GW
+            // Thrusts:            999
+            // Gyros:              999
+            // Fuel Time:        0 sec
         }
 
         public override void InitializeAsync()
@@ -674,7 +687,7 @@
                                     }
                                     else
                                     {
-                                        var componentTexture = Path.Combine(contentPath, component.Definition.Icons.First());
+                                        var componentTexture = SpaceEngineersCore.GetDataPathOrDefault(component.Definition.Icons.First(), Path.Combine(contentPath, component.Definition.Icons.First()));
                                         var m = new CubeAssetModel() { Name = component.Definition.DisplayNameText, Mass = componentMass, Volume = componentVolume, Count = component.Count, Time = componentTime, TextureFile = componentTexture };
                                         componentAssets.Add(m);
                                         componentAssetDict.Add(componentName, m);
@@ -682,7 +695,7 @@
                                 }
 
                                 blockTime = TimeSpan.FromSeconds(cubeBlockDefinition.IntegrityPointsPerSec != 0 ? cubeBlockDefinition.MaxIntegrity / cubeBlockDefinition.IntegrityPointsPerSec : 0);
-                                blockTexture = (cubeBlockDefinition.Icons == null || cubeBlockDefinition.Icons.First() == null) ? null : Path.Combine(contentPath, cubeBlockDefinition.Icons.First());
+                                blockTexture = (cubeBlockDefinition.Icons == null || cubeBlockDefinition.Icons.First() == null) ? null : SpaceEngineersCore.GetDataPathOrDefault(cubeBlockDefinition.Icons.First(), Path.Combine(contentPath, cubeBlockDefinition.Icons.First()));
                                 pcu = cubeBlockDefinition.PCU;
                                 pcuUsed += cubeBlockDefinition.PCU;
                             }
@@ -712,7 +725,7 @@
                             if (mydb.Id.TypeId.IsNull)
                                 continue;
                             var cd = (MyPhysicalItemDefinition)mydb;
-                            var componentTexture = Path.Combine(contentPath, cd.Icons.First());
+                            var componentTexture = SpaceEngineersCore.GetDataPathOrDefault(cd.Icons.First(), Path.Combine(contentPath, cd.Icons.First()));
                             var volume = (double)kvp.Value.Amount * cd.Volume * SpaceEngineersConsts.VolumeMultiplyer;
                             var ingotAsset = new OreAssetModel { Name = cd.DisplayNameText, Amount = kvp.Value.Amount, Mass = (double)kvp.Value.Amount * cd.Mass, Volume = volume, Time = ingotTime, TextureFile = componentTexture };
                             ingotAssets.Add(ingotAsset);
@@ -724,7 +737,7 @@
                             var cd = MyDefinitionManager.Static.GetDefinition(kvp.Value.Id) as MyPhysicalItemDefinition;
                             if (cd != null)
                             {
-                                var componentTexture = Path.Combine(contentPath, cd.Icons.First());
+                                var componentTexture = SpaceEngineersCore.GetDataPathOrDefault(cd.Icons.First(), Path.Combine(contentPath, cd.Icons.First()));
                                 var volume = (double)kvp.Value.Amount * cd.Volume * SpaceEngineersConsts.VolumeMultiplyer;
                                 var oreAsset = new OreAssetModel() { Name = cd.DisplayNameText, Amount = kvp.Value.Amount, Mass = (double)kvp.Value.Amount * cd.Mass, Volume = volume, TextureFile = componentTexture };
                                 oreAssets.Add(oreAsset);
@@ -756,7 +769,7 @@
                             {
                                 cubeList.Add(new CubeItemModel(block, cubeDefinition)
                                 {
-                                    TextureFile = (cubeDefinition == null || cubeDefinition.Icons == null || cubeDefinition.Icons.First() == null) ? null : Path.Combine(contentPath, cubeDefinition.Icons.First())
+                                    TextureFile = (cubeDefinition == null || cubeDefinition.Icons == null || cubeDefinition.Icons.First() == null) ? null : SpaceEngineersCore.GetDataPathOrDefault(cubeDefinition.Icons.First(), Path.Combine(contentPath, cubeDefinition.Icons.First()))
                                 });
                             });
                         }
@@ -985,24 +998,24 @@
                 }
             }
 
-            // Rotate Bones
-            if (CubeGrid.Skeleton != null)
-            {
-                for (var i = 0; i < CubeGrid.Skeleton.Count; i++)
-                {
-                    var bone = CubeGrid.Skeleton[i];
-                    bone.BonePosition = Vector3I.Transform(bone.BonePosition, quaternion);
-                    bone.BoneOffset = bone.BoneOffset.Transform(VRageMath.Quaternion.Inverse(quaternion));
-                }
-            }
+            // TODO: Rotate Bones
+            //if (CubeGrid.Skeleton != null)
+            //{
+            //    for (var i = 0; i < CubeGrid.Skeleton.Count; i++)
+            //    {
+            //        var bone = CubeGrid.Skeleton[i];
+            //        bone.BonePosition = Vector3I.Transform(bone.BonePosition, quaternion);
+            //        bone.BoneOffset = bone.BoneOffset.Transform(VRageMath.Quaternion.Inverse(quaternion));
+            //    }
+            //}
 
-            // Rotate ConveyorLines
+            // TODO: Rotate ConveyorLines
             foreach (var conveyorLine in CubeGrid.ConveyorLines)
             {
-                conveyorLine.StartPosition = Vector3I.Transform(conveyorLine.StartPosition, quaternion);
-                // StartDirection and EndDirection would also need transformation, but is complex.
-                conveyorLine.EndPosition = Vector3I.Transform(conveyorLine.EndPosition, quaternion);
-                // EndDirection would also need transformation.
+                //conveyorLine.StartPosition = Vector3I.Transform(conveyorLine.StartPosition, quaternion);
+                //conveyorLine.StartDirection = 
+                //conveyorLine.EndPosition = Vector3I.Transform(conveyorLine.EndPosition, quaternion);
+                //conveyorLine.EndDirection = 
             }
 
             // Rotate the ship also to maintain the appearance that it has not changed.
@@ -1116,34 +1129,24 @@
                 if (CubeGrid.XMirroxPlane.HasValue)
                 {
                     xMirror = CubeGrid.XMirroxOdd ? Mirror.EvenDown : Mirror.Odd; // Meaning is back to front? Or is it my reasoning?
-                    // Mirror BlockGroups
-                    foreach (var group in CubeGrid.BlockGroups)
-                    {
-                        for (var i = 0; i < group.Blocks.Count; i++)
-                        {
-                            // Block Group locations are relative to the grid, similar to Min coordinates.
-                            group.Blocks[i] = group.Blocks[i].Mirror(xMirror, xAxis, Mirror.None, 0, Mirror.None, 0);
-                        }
-                    }
+                    xAxis = CubeGrid.XMirroxPlane.Value.X;
+                    var cubes = MirrorCubes(this, true, xMirror, xAxis, Mirror.None, 0, Mirror.None, 0).ToArray();
+                    CubeGrid.CubeBlocks.AddRange(cubes);
+                    count += cubes.Length;
 
-                    // TODO: mirror ConveyorLines - complex, requires transforming directions as well.
-
+                    // TODO: mirror BlockGroups
+                    // TODO: mirror ConveyorLines 
                 }
                 if (CubeGrid.YMirroxPlane.HasValue)
                 {
                     yMirror = CubeGrid.YMirroxOdd ? Mirror.EvenDown : Mirror.Odd;
                     yAxis = CubeGrid.YMirroxPlane.Value.Y;
-                    // Mirror BlockGroups
-                    foreach (var group in CubeGrid.BlockGroups)
-                    {
-                        for (var i = 0; i < group.Blocks.Count; i++)
-                        {
-                            // Block Group locations are relative to the grid, similar to Min coordinates.
-                            group.Blocks[i] = group.Blocks[i].Mirror(Mirror.None, 0, yMirror, yAxis, Mirror.None, 0);
-                        }
-                    }
+                    var cubes = MirrorCubes(this, true, Mirror.None, 0, yMirror, yAxis, Mirror.None, 0).ToArray();
+                    CubeGrid.CubeBlocks.AddRange(cubes);
+                    count += cubes.Length;
 
-                    // TODO: mirror ConveyorLines - complex, requires transforming directions as well.
+                    // TODO: mirror BlockGroups
+                    // TODO: mirror ConveyorLines 
                 }
                 if (CubeGrid.ZMirroxPlane.HasValue)
                 {
@@ -1153,17 +1156,8 @@
                     CubeGrid.CubeBlocks.AddRange(cubes);
                     count += cubes.Length;
 
-                    // Mirror BlockGroups
-                    foreach (var group in CubeGrid.BlockGroups)
-                    {
-                        for (var i = 0; i < group.Blocks.Count; i++)
-                        {
-                            // Block Group locations are relative to the grid, similar to Min coordinates.
-                            group.Blocks[i] = group.Blocks[i].Mirror(Mirror.None, 0, Mirror.None, 0, zMirror, zAxis);
-                        }
-                    }
-
-                    // TODO: mirror ConveyorLines - complex, requires transforming directions as well.
+                    // TODO: mirror BlockGroups
+                    // TODO: mirror ConveyorLines 
                 }
             }
 
@@ -1222,16 +1216,8 @@
                 }
 
                 // Don't place a block if one already exists there in the mirror.
-                // Replaced with proper bounding box intersection.
-                MyCubeBlockDefinition newBlockDefinition = SpaceEngineersApi.GetCubeDefinition(newBlock.TypeId, viewModel.GridSize, newBlock.SubtypeName);
-
-                if (integrate && viewModel.CubeGrid.CubeBlocks.Any(existingBlock => {
-                    MyCubeBlockDefinition existingBlockDefinition = SpaceEngineersApi.GetCubeDefinition(existingBlock.TypeId, viewModel.GridSize, existingBlock.SubtypeName);
-                    return SpaceEngineersApi.DoCubeBlocksOverlap(existingBlock, existingBlockDefinition, newBlock, newBlockDefinition);
-                }))
-                {
+                if (integrate && viewModel.CubeGrid.CubeBlocks.Any(b => b.Min.X == newBlock.Min.X && b.Min.Y == newBlock.Min.Y && b.Min.Z == newBlock.Min.Z /*|| b.Max == newBlock.Min*/))  // TODO: check cubeblock size.
                     continue;
-                }
 
                 blocks.Add(newBlock);
             }

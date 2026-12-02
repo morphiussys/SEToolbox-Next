@@ -2,7 +2,8 @@
 {
     using SEToolbox.Interop.Asteroids;
 
-
+    // TODO: need to rewite how the fill interface is displayed to allow custom fill methods.
+    // Otherwise it will have to remain generic.
 
     public class AsteroidFiller : BaseModel
     {

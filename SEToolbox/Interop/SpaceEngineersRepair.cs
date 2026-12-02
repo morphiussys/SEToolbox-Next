@@ -260,24 +260,8 @@
                             }
                         }
 
-                        // Search for cubeblocks that don't exist in the definitions.
-                        var blocksToRemove = new List<MyObjectBuilder_CubeBlock>();
-                        foreach (var block in cubeGrid.CubeBlocks)
-                        {
-                            var definition = SpaceEngineersApi.GetCubeDefinition(block.TypeId, cubeGrid.GridSizeEnum, block.SubtypeName);
-                            if (definition == null)
-                            {
-                                blocksToRemove.Add(block);
-                                statusNormal = false;
-                                str.AppendLine($"! Removed undefined cubeblock '{block.SubtypeName}' from '{cubeGrid.DisplayName}'.");
-                                saveAfterScan = true;
-                            }
-                        }
-
-                        foreach (var block in blocksToRemove)
-                        {
-                            cubeGrid.CubeBlocks.Remove(block);
-                        }
+                        // TODO: search for cubeblocks that don't exist in the definitions.
+                        //var definition = SpaceEngineersAPI.GetCubeDefinition(block.GetType(), CubeGrid.GridSizeEnum, block.SubtypeName);
                     }
 
                     character = entity as MyObjectBuilder_Character;

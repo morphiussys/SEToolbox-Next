@@ -319,50 +319,33 @@
 
             if (File.Exists(filename))
             {
+                // TODO: validate file is a real image.
+
+                // TODO: read image properties.
+
                 if (_sourceImage != null)
                 {
                     _sourceImage.Dispose();
                 }
 
-                try
-                {
-                    _sourceImage = Image.FromFile(filename);
-                    OriginalImageSize = new Size(_sourceImage.Width, _sourceImage.Height);
+                _sourceImage = Image.FromFile(filename);
+                OriginalImageSize = new Size(_sourceImage.Width, _sourceImage.Height);
 
-                    NewImageSize = new BindableSizeModel(_sourceImage.Width, _sourceImage.Height);
-                    NewImageSize.PropertyChanged += (sender, e) => ProcessImage();
+                NewImageSize = new BindableSizeModel(_sourceImage.Width, _sourceImage.Height);
+                NewImageSize.PropertyChanged += (sender, e) => ProcessImage();
 
-                    // Figure out where the Character is facing, and plant the new constrcut right in front, by "10" units, facing the Character.
-                    var vector = new BindableVector3DModel(_dataModel.CharacterPosition.Forward).Vector3D;
-                    vector.Normalize();
-                    vector = Vector3D.Multiply(vector, 10);
-                    Position = new BindablePoint3DModel(Point3D.Add(new BindablePoint3DModel(_dataModel.CharacterPosition.Position).Point3D, vector));
-                    Forward = new BindableVector3DModel(_dataModel.CharacterPosition.Forward).Negate();
-                    Up = new BindableVector3DModel(_dataModel.CharacterPosition.Up);
+                // Figure out where the Character is facing, and plant the new constrcut right in front, by "10" units, facing the Character.
+                var vector = new BindableVector3DModel(_dataModel.CharacterPosition.Forward).Vector3D;
+                vector.Normalize();
+                vector = Vector3D.Multiply(vector, 10);
+                Position = new BindablePoint3DModel(Point3D.Add(new BindablePoint3DModel(_dataModel.CharacterPosition.Position).Point3D, vector));
+                Forward = new BindableVector3DModel(_dataModel.CharacterPosition.Forward).Negate();
+                Up = new BindableVector3DModel(_dataModel.CharacterPosition.Up);
 
-                    ClassType = ImportImageClassType.SmallShip;
-                    ArmorType = ImportArmorType.Light;
+                ClassType = ImportImageClassType.SmallShip;
+                ArmorType = ImportArmorType.Light;
 
-                    IsValidImage = true;
-                }
-                catch (OutOfMemoryException) // Image.FromFile throws this for invalid image formats
-                {
-                    _dialogService.ShowErrorDialog(this, Res.ErrorInvalidImageFile, filename, false);
-                    IsValidImage = false;
-                    Position = new BindablePoint3DModel(0, 0, 0);
-                    OriginalImageSize = new Size(0, 0);
-                    NewImageSize = new BindableSizeModel(0, 0);
-                    _sourceImage = null;
-                }
-                catch (Exception ex) // Catch other potential exceptions during file processing
-                {
-                    _dialogService.ShowErrorDialog(this, Res.ErrorInvalidImageFile, filename, false, ex);
-                    IsValidImage = false;
-                    Position = new BindablePoint3DModel(0, 0, 0);
-                    OriginalImageSize = new Size(0, 0);
-                    NewImageSize = new BindableSizeModel(0, 0);
-                    _sourceImage = null;
-                }
+                IsValidImage = true;
             }
             else
             {
@@ -370,7 +353,6 @@
                 Position = new BindablePoint3DModel(0, 0, 0);
                 OriginalImageSize = new Size(0, 0);
                 NewImageSize = new BindableSizeModel(0, 0);
-                _sourceImage = null; // Ensure source image is cleared if file doesn't exist
             }
 
             IsBusy = false;
@@ -450,23 +432,13 @@
                 case ImportArmorType.Light: blockPrefix += "BlockArmor"; break;
             }
 
-            // Calculate the overall dimensions of the generated CubeGrid in world units.
-            double gridSize = entity.GridSizeEnum.ToLength();
-            double widthInWorldUnits = NewImageSize.Width * gridSize;
-            double heightInWorldUnits = NewImageSize.Height * gridSize;
-
-            // Calculate the offset needed to center the grid around the intended position.
-            // The image is built with its bottom-left-front corner at (0,0,0) relative to the grid.
-            // To center it, we need to subtract half of its dimensions along X and Y.
-            VRageMath.Vector3D adjustedPosition = Position.ToVector3D();
-            adjustedPosition.X -= widthInWorldUnits / 2.0;
-            adjustedPosition.Y -= heightInWorldUnits / 2.0;
-
             entity.PositionAndOrientation = new MyPositionAndOrientation
             {
-                Position = adjustedPosition,
+                // TODO: reposition based scale.
+                Position = Position.ToVector3D(),
                 Forward = Forward.ToVector3(),
                 Up = Up.ToVector3()
+            };
 
             // Large|BlockArmor|Corner
             // Large|RoundArmor_|Corner

@@ -146,17 +146,17 @@
 
         public ICommand GenerateVoxelFieldCommand => new DelegateCommand(GenerateVoxelFieldExecuted, GenerateVoxelFieldCanExecute);
 
+        public ICommand Test1Command => new DelegateCommand(Test1Executed, Test1CanExecute);
 
+        public ICommand Test2Command => new DelegateCommand(Test2Executed, Test2CanExecute);
 
+        public ICommand Test3Command => new DelegateCommand(Test3Executed, Test3CanExecute);
 
+        public ICommand Test4Command => new DelegateCommand(Test4Executed, Test4CanExecute);
 
+        public ICommand Test5Command => new DelegateCommand(Test5Executed, Test5CanExecute);
 
-
-
-
-
-
-
+        public ICommand Test6Command => new DelegateCommand(Test6Executed, Test6CanExecute);
 
         public ICommand OpenSettingsCommand => new DelegateCommand(OpenSettingsExecuted, OpenSettingsCanExecute);
 
@@ -389,12 +389,15 @@
 
         public void ClosingExecuted(CancelEventArgs e)
         {
-            if (CheckCloseWindow() == false)
-            {
-                e.Cancel = true;
-                CloseResult = null;
-            }
-            else
+            // TODO: dialog on outstanding changes.
+
+
+            //if (CheckCloseWindow() == false)
+            //{
+            //e.Cancel = true;
+            //CloseResult = null;
+            //}
+            //else
             {
                 if (CloseRequested != null)
                 {
@@ -454,64 +457,11 @@
         {
             if (_dataModel != null)
             {
-                var saveFileDialog = _saveFileDialogFactory();
-                saveFileDialog.Filter = AppConstants.SandboxFilter;
-                saveFileDialog.Title = Res.WnExplorerMnuFileSaveAs; // Using the menu item title for now.
-                saveFileDialog.FileName = "Sandbox.sbc";
-                saveFileDialog.InitialDirectory = _dataModel.ActiveWorld.Savepath;
-                saveFileDialog.OverwritePrompt = true;
-
-                var result = _dialogService.ShowSaveFileDialog(this, saveFileDialog);
-
-                if (result == DialogResult.OK)
-                {
-                    string newSaveFilePath = saveFileDialog.FileName;
-                    string newSaveDirectory = Path.GetDirectoryName(newSaveFilePath);
-                    string newSaveName = Path.GetFileNameWithoutExtension(newSaveFilePath);
-
-                    // 1. Create new directory.
-                    if (!Directory.Exists(newSaveDirectory))
-                    {
-                        Directory.CreateDirectory(newSaveDirectory);
-                    }
-
-                    // 2. Copy all files across from old to new.
-                    string oldSaveDirectory = _dataModel.ActiveWorld.Savepath;
-
-                    string[] filesToCopy = new string[]
-                    {
-                        SpaceEngineersConsts.SandBoxCheckpointFilename,
-                        SpaceEngineersConsts.SandBoxCheckpointFilename + SpaceEngineersConsts.ProtobuffersExtension,
-                        SpaceEngineersConsts.SandBoxSectorFilename,
-                        SpaceEngineersConsts.SandBoxSectorFilename + SpaceEngineersConsts.ProtobuffersExtension,
-                        SpaceEngineersConsts.ThumbnailImageFilename
-                    };
-
-                    foreach (string fileName in filesToCopy)
-                    {
-                        string sourceFilePath = Path.Combine(oldSaveDirectory, fileName);
-                        string destinationFilePath = Path.Combine(newSaveDirectory, fileName);
-                        if (File.Exists(sourceFilePath))
-                        {
-                            File.Copy(sourceFilePath, destinationFilePath, true); // Overwrite if exists
-                        }
-                    }
-
-                    // 3. Update _dataModel.ActiveWorld. paths.
-                    // This involves creating a new WorldResource and setting it as the ActiveWorld.
-                    // Or, more directly, updating the properties of the current ActiveWorld and reloading.
-                    // Given the design, it's safer to update current ActiveWorld properties and re-load to ensure consistency.
-                    _dataModel.ActiveWorld.Savename = newSaveName;
-                    _dataModel.ActiveWorld.Savepath = newSaveDirectory;
-                    _dataModel.ActiveWorld.LoadCheckpoint(out string checkpointError, true); // Use snapshot=true to re-read from disk
-                    _dataModel.ActiveWorld.LoadSector(out string sectorError, true); // Use snapshot=true to re-read from disk
-
-                    // 4. Uncomment and save the new world.
-                    _dataModel.SaveCheckPointAndSandBox();
-
-                    // Update UI to reflect the new save location.
-                    IsModified = false; // The new save is now clean
-                }
+                // TODO: dialog for save name.
+                // TODO: create new directory.
+                // TODO: copy all files across from old to new.
+                // TODO: update _dataModel.ActiveWorld. paths.
+                //_dataModel.SaveCheckPointAndSandBox();
             }
         }
 
@@ -522,11 +472,7 @@
 
         public void ClearExecuted()
         {
-            _dataModel.ClearLoadedData(); // Assuming ExplorerModel has a method to clear its internal data.
-            Structures.Clear();
-            Selections.Clear();
-            SelectedStructure = null;
-            IsModified = false;
+            // TODO: clear loaded data.
         }
 
         public bool ReloadCanExecute()
@@ -536,13 +482,7 @@
 
         public void ReloadExecuted()
         {
-            if (!Directory.Exists(_dataModel.ActiveWorld.Savepath))
-            {
-                _dialogService.ShowErrorDialog(this, Res.ErrorInvalidSaveDirectory, _dataModel.ActiveWorld.Savepath, false);
-                _dataModel.ActiveWorld.IsValid = false;
-                _dataModel.EndLoad();
-                return;
-            }
+            // TODO: check is save directory is still valid.
 
             _dataModel.BeginLoad();
             string errorInformation;
@@ -1276,29 +1216,109 @@
 
         #region Test command methods
 
+        public bool Test1CanExecute()
+        {
+            return _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid;
+        }
 
+        public void Test1Executed()
+        {
+            var model = new Import3DModelModel();
+            var position = ThePlayerCharacter != null ? ThePlayerCharacter.PositionAndOrientation.Value : new MyPositionAndOrientation(Vector3D.Zero, Vector3.Forward, Vector3.Up);
+            model.Load(position);
+            var loadVm = new Import3DModelViewModel(this, model);
 
+            IsBusy = true;
+            var newEntity = loadVm.BuildTestEntity();
 
+            // Split object where X=28|29.
+            //newEntity.CubeBlocks.RemoveAll(c => c.Min.X <= 3);
+            //newEntity.CubeBlocks.RemoveAll(c => c.Min.X > 4);
 
+            _selectNewStructure = true;
+            _dataModel.CollisionCorrectEntity(newEntity);
+            _dataModel.AddEntity(newEntity);
+            _selectNewStructure = false;
+            IsBusy = false;
+        }
 
+        public bool Test2CanExecute()
+        {
+            return _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid && Selections.Count > 0;
+        }
 
+        public void Test2Executed()
+        {
+            TestCalcCubesModel(Selections.ToArray());
+            //OptimizeModel(Selections.ToArray());
+        }
 
+        public bool Test3CanExecute()
+        {
+            return _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid;
+        }
 
+        public void Test3Executed()
+        {
+            var model = new Import3DModelModel();
+            var position = ThePlayerCharacter != null ? ThePlayerCharacter.PositionAndOrientation.Value : new MyPositionAndOrientation(Vector3D.Zero, Vector3.Forward, Vector3.Up);
+            model.Load(position);
+            var loadVm = new Import3DModelViewModel(this, model);
 
+            loadVm.ArmorType = ImportArmorType.Light;
+            loadVm.BuildDistance = 10;
+            loadVm.ClassType = ImportModelClassType.SmallShip;
+            loadVm.Filename = @"D:\Development\SpaceEngineers\building 3D\models\algos.obj";
+            loadVm.Forward = new BindableVector3DModel(Vector3.Forward);
+            loadVm.IsMaxLengthScale = false;
+            loadVm.IsMultipleScale = true;
+            loadVm.IsValidModel = true;
+            loadVm.MultipleScale = 1;
+            loadVm.Up = new BindableVector3DModel(Vector3.Up);
 
+            IsBusy = true;
+            var newEntity = loadVm.BuildEntity();
 
+            // Split object where X=28|29.
+            ((MyObjectBuilder_CubeGrid)newEntity).CubeBlocks.RemoveAll(c => c.Min.X <= 28);
 
+            _selectNewStructure = true;
+            _dataModel.CollisionCorrectEntity(newEntity);
+            _dataModel.AddEntity(newEntity);
+            _selectNewStructure = false;
+            IsBusy = false;
+        }
 
+        public bool Test4CanExecute()
+        {
+            return _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid && Selections.Count > 0;
+        }
 
+        public void Test4Executed()
+        {
+            MirrorModel(false, Selections.ToArray());
+        }
 
+        public bool Test5CanExecute()
+        {
+            return _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid && Selections.Count > 0;
+        }
 
+        public void Test5Executed()
+        {
+            _dataModel.TestDisplayRotation(Selections[0].DataModel as StructureCubeGridModel);
+        }
 
+        public bool Test6CanExecute()
+        {
+            return _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid && Selections.Count == 1 &&
+                ((Selections[0].DataModel.ClassType == ClassType.Planet && Selections[0].DataModel.IsValid));
+        }
 
-
-
-
-
-
+        public void Test6Executed()
+        {
+            _dataModel.TestResize(Selections[0].DataModel as StructurePlanetModel);
+        }
 
         #endregion
 
@@ -1411,32 +1431,6 @@
             {
                 SelectedStructure = Structures[index];
             }
-        }
-
-        private bool CheckCloseWindow()
-        {
-            if (!IsModified)
-            {
-                return true;
-            }
-
-            var result = _dialogService.ShowMessageBox(this,
-                Res.DialogUnsavedChangesMessage,
-                Res.DialogUnsavedChangesTitle,
-                MessageBoxButton.YesNoCancel,
-                MessageBoxImage.Question);
-
-            if (result == MessageBoxResult.Yes)
-            {
-                SaveExecuted();
-                return true; // Assume save is successful or user will be notified otherwise
-            }
-            if (result == MessageBoxResult.No)
-            {
-                IsModified = false;
-                return true;
-            }
-            return false; // Cancel
         }
 
         public void OptimizeModel(params IStructureViewBase[] viewModels)
@@ -1672,7 +1666,7 @@
 
                     if (_dialogService.ShowSaveFileDialog(this, saveFileDialog) == DialogResult.OK)
                     {
-                        var cloneEntity = SpaceEngineersApi.DeepCloneObjectBuilderCubeGrid((MyObjectBuilder_CubeGrid)viewModel.DataModel.EntityBase);
+                        var cloneEntity = (MyObjectBuilder_CubeGrid)viewModel.DataModel.EntityBase.Clone();
 
                         if (blankOwnerAndMedBays)
                         {
@@ -1734,7 +1728,7 @@
                 {
                     if (viewModel is StructureCubeGridViewModel)
                     {
-                        MyObjectBuilder_CubeGrid cloneEntity = SpaceEngineersApi.DeepCloneObjectBuilderCubeGrid((MyObjectBuilder_CubeGrid)viewModel.DataModel.EntityBase);
+                        var cloneEntity = (MyObjectBuilder_CubeGrid)viewModel.DataModel.EntityBase.Clone();
 
                         if (blankOwnerAndMedBays)
                         {

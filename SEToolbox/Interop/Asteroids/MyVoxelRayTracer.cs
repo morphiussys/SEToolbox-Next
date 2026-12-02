@@ -217,9 +217,8 @@
             }
 
             var size = new Vector3I(xCount, yCount, zCount);
-            // The default and face materials are currently taken from the first mesh in the model.
-            // This might be vague for models with multiple materials. Per-voxel materials are applied via finalMats.
-            var defaultMaterial = model.Meshes[0].MaterialIndex; // Use the Material from the first Mesh in the object list.
+            // TODO: At the moment the Mesh list is not complete, so the faceMaterial setting is kind of vague.
+            var defaultMaterial = model.Meshes[0].MaterialIndex; // Use the FaceMaterial from the first Mesh in the object list.
             var faceMaterial = model.Meshes[0].FaceMaterialIndex; // Use the FaceMaterial from the first Mesh in the object list.
 
             void CellAction(ref MyVoxelBuilderArgs args)
@@ -643,10 +642,11 @@
                     var gm = (GeometryModel3D)c;
 
                     if (gm.Geometry is MeshGeometry3D g)
-                //geometries.Add(new MeshGeometery(g));
+                        geometries.Add(new MeshGeometery(g));
                 }
 
-                Meshes = geometries.Select(g => new ModelMesh(new MeshGeometery[] { g }, material, material)).ToArray();
+                // TODO: If this is only ever used with one mesh then remove the MeshGeometry concept
+                Meshes = new ModelMesh[] { new ModelMesh(geometries.ToArray(), material, material) };
                 NumGeometries = geometries.Count;
             }
         }

@@ -57,16 +57,11 @@
             {
                 try
                 {
+                    // TODO: rescale the bitmap to specified width/height.
                     var bitmapImage = new BitmapImage();
                     using (Stream textureStream = MyFileSystem.OpenRead(filename))
                     {
                         var bitmap = (Bitmap)Image.FromStream(textureStream, true);
-                        if (width != -1 && height != -1)
-                        {
-                            // Rescale the bitmap to specified width/height.
-                            bitmap = ImageHelper.ResizeImage(bitmap, new Size(width, height));
-                        }
-                        
                         using (var ms = new MemoryStream())
                         {
                             bitmap.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
@@ -98,7 +93,8 @@
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            throw new NotSupportedException(string.Format(Res.ErrorConverterNotSupportedBack, GetType().FullName));
+            // TODO: #21 localize
+            throw new NotSupportedException(string.Format("{0} does not support converting back.", GetType().FullName));
         }
 
         public static void ClearCache()

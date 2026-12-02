@@ -354,18 +354,6 @@
             IsBusy = false;
         }
 
-        public void ClearLoadedData()
-        {
-            Structures.Clear();
-            ConnectedTopBlockCache.Clear();
-            SpaceEngineersCore.ManageDeleteVoxelList.Clear();
-            ThePlayerCharacter = null;
-            _customColors = null;
-            ActiveWorld = null; // Clear the active world as well
-            IsModified = false; // No modifications after clearing
-        }
-
-
         public void ParseSandBox()
         {
             // make sure the LoadSector is called on the right thread for binding of data.
@@ -627,135 +615,23 @@
             return badfiles;
         }
 
-        // Helper to get a world-aligned AABB for an entity.
-        private BoundingBoxD GetWorldAABB(MyObjectBuilder_EntityBase entity)
-        {
-            if (entity.PositionAndOrientation.HasValue)
-            {
-                Vector3D position = entity.PositionAndOrientation.Value.Position;
-                Vector3D halfExtents = new Vector3D(1.0); // Default small size, will be overwritten for known types
-
-                if (entity is MyObjectBuilder_CubeGrid cubeGrid)
-                {
-                    // This is an approximation. For a more accurate AABB that considers rotation,
-                    // a temporary StructureCubeGridModel should be created and its UpdateGeneralFromEntityBase() called.
-                    // However, for basic collision detection, we can use a simpler AABB based on its approximate size.
-                    // For now, let's create a temporary structure model to get its AABB.
-                    StructureCubeGridModel tempStructure = (StructureCubeGridModel)StructureBaseModel.Create(entity, ActiveWorld.Savepath);
-                    tempStructure.UpdateGeneralFromEntityBase(); // This calculates WorldAABB for the CubeGrid
-                    return tempStructure.WorldAABB;
-                }
-                else if (entity is MyObjectBuilder_VoxelMap voxelMap)
-                {
-                    Vector3D worldPos = voxelMap.Position;
-                    Vector3I contentSize = voxelMap.BoundingContent.Size;
-                    
-                    Vector3D bbMin = worldPos;
-                    Vector3D bbMax = worldPos + contentSize.ToVector3D();
-
-                    return new BoundingBoxD(bbMin, bbMax);
-                }
-                else if (entity is MyObjectBuilder_FloatingObject floatingObject)
-                {
-                    // Approximate size for floating objects
-                    halfExtents = new Vector3D(0.5); // Example
-                }
-                else if (entity is MyObjectBuilder_Meteor meteor)
-                {
-                    // Approximate size for meteors
-                    halfExtents = new Vector3D(1.0); // Example
-                }
-                else if (entity is MyObjectBuilder_Character character)
-                {
-                    // Approximate size for characters
-                    halfExtents = new Vector3D(0.3, 0.9, 0.3); // Example
-                }
-                // For other entity types, halfExtents remains 1.0
-
-                return new BoundingBoxD(position - halfExtents, position + halfExtents);
-            }
-
-            return BoundingBoxD.CreateInvalid(); // Fallback for entities without position or orientation
-        }
-
+        // TODO: Bounding box collision detection.
         public void CollisionCorrectEntity(MyObjectBuilder_EntityBase entity)
         {
-            const double collisionOffset = 10.0; // Distance to move in case of collision
-            const int maxAttempts = 50; // Maximum attempts to find a non-colliding position
+            //var cubeGrid = entity as MyObjectBuilder_CubeGrid;
+            //if (cubeGrid != null)
+            //{
+            //    BoundingBoxD bb = SpaceEngineersAPI.GetBoundingBox(cubeGrid);
+            //    foreach (var sectorObject in SectorData.SectorObjects)
+            //    {
+            //        if (sectorObject is MyObjectBuilder_CubeGrid)
+            //        {
+            //            var checkbb = SpaceEngineersAPI.GetBoundingBox((MyObjectBuilder_CubeGrid)sectorObject);
+            //        }
+            //    }
 
-            if (!entity.PositionAndOrientation.HasValue)
-            {
-                return; // Cannot correct position if no position is defined.
-            }
-
-            VRageMath.Vector3D currentPosition = entity.PositionAndOrientation.Value.Position;
-            VRageMath.Vector3D originalPosition = currentPosition;
-            int attempts = 0;
-
-            while (attempts < maxAttempts)
-            {
-                bool intersects = false;
-                BoundingBoxD newEntityBounds = GetWorldAABB(entity);
-
-                // If newEntityBounds is invalid, it means we couldn't determine its size,
-                // so we can't perform collision detection.
-                if (newEntityBounds.Equals(BoundingBoxD.CreateInvalid()))
-                {
-                    Log.Warning($"CollisionCorrectEntity: Could not determine bounding box for entity {entity.EntityId}. Skipping collision correction.");
-                    return;
-                }
-
-                foreach (var existingStructure in Structures) // Structures already in the world
-                {
-                    // Exclude comparing with itself if the entity somehow already exists in Structures.
-                    // This scenario should ideally not happen if this method is called before AddEntity.
-                    if (existingStructure.EntityBase == entity)
-                        continue;
-
-                    BoundingBoxD existingEntityBounds = existingStructure.WorldAABB;
-
-                    // If existingEntityBounds is invalid, skip collision with this one.
-                    if (existingEntityBounds.Equals(BoundingBoxD.CreateInvalid()))
-                        continue;
-
-                    if (newEntityBounds.Intersects(existingEntityBounds))
-                    {
-                        intersects = true;
-                        break;
-                    }
-                }
-
-                if (!intersects)
-                {
-                    // No intersection, found a safe spot.
-                    if (attempts > 0)
-                    {
-                        // Update the entity's position with the corrected value.
-                        var posAndOrient = entity.PositionAndOrientation.Value;
-                        posAndOrient.Position = currentPosition;
-                        entity.PositionAndOrientation = posAndOrient;
-                    }
-                    return;
-                }
-
-                // Collision detected, move entity and try again.
-                currentPosition.X += collisionOffset;
-                var posAndOrientToUpdate = entity.PositionAndOrientation.Value;
-                posAndOrientToUpdate.Position = currentPosition;
-                entity.PositionAndOrientation = posAndOrientToUpdate; // Temporarily update entity to get new AABB from GetWorldAABB
-                
-                attempts++;
-            }
-
-            // If max attempts reached, reset to original position or log a warning.
-            // For now, reset to original.
-            if (attempts >= maxAttempts)
-            {
-                var posAndOrient = entity.PositionAndOrientation.Value;
-                posAndOrient.Position = originalPosition;
-                entity.PositionAndOrientation = posAndOrient;
-                Log.Warning($"CollisionCorrectEntity: Max attempts ({maxAttempts}) reached for entity {entity.EntityId}. Could not find a non-colliding position. Entity reset to original position.");
-            }
+            //    //bb.Intersect
+            //}
         }
 
         public IStructureBase AddEntity(MyObjectBuilder_EntityBase entity)
@@ -789,33 +665,34 @@
                     return true;
                 }
 
+                // TODO: write as linq;
+                //var x = SectorData.SectorObjects.Where(s => s is MyObjectBuilder_CubeGrid).Cast<MyObjectBuilder_CubeGrid>().
+                //    Where(s => s.CubeBlocks.Any(e => e is MyObjectBuilder_Cockpit && ((MyObjectBuilder_Cockpit)e).Pilot == entity)).Select(e => e).ToArray();
+
                 MyObjectBuilder_Character character = entity as MyObjectBuilder_Character;
                 if (character != null)
                 {
-                    var pilotedCockpits = ActiveWorld.SectorData.SectorObjects
-                        .OfType<MyObjectBuilder_CubeGrid>()
-                        .SelectMany(cubeGrid => cubeGrid.CubeBlocks.OfType<MyObjectBuilder_Cockpit>())
-                        .Where(cockpit => cockpit.RemoveHierarchyCharacter(character))
-                        .ToList(); // ToList() to execute the query and allow modification of original collections safely.
-
-                    if (pilotedCockpits.Any())
+                    foreach (var sectorObject in ActiveWorld.SectorData.SectorObjects)
                     {
-                        foreach (var cockpit in pilotedCockpits)
+                        if (sectorObject is MyObjectBuilder_CubeGrid)
                         {
-                            var parentCubeGrid = ActiveWorld.SectorData.SectorObjects
-                                .OfType<MyObjectBuilder_CubeGrid>()
-                                .FirstOrDefault(cg => cg.CubeBlocks.Contains(cockpit));
-
-                            if (parentCubeGrid != null)
+                            foreach (var cubeGrid in ((MyObjectBuilder_CubeGrid)sectorObject).CubeBlocks)
                             {
-                                var structure = Structures.FirstOrDefault(s => s.EntityBase == parentCubeGrid) as StructureCubeGridModel;
-                                if (structure != null)
+                                if (cubeGrid is MyObjectBuilder_Cockpit)
                                 {
-                                    structure.Pilots--;
+                                    var cockpit = cubeGrid as MyObjectBuilder_Cockpit;
+
+                                    // theoretically with the Hierarchy structure, there could be more than one character attached to a single cube.
+                                    // thus, more than 1 pilot.
+                                    if (cockpit.RemoveHierarchyCharacter(character))
+                                    {
+                                        var structure = Structures.FirstOrDefault(s => s.EntityBase == sectorObject) as StructureCubeGridModel;
+                                        structure.Pilots--;
+                                        return true;
+                                    }
                                 }
                             }
                         }
-                        return true;
                     }
                 }
             }
@@ -1279,33 +1156,26 @@
                     }
                 }
 
-                // Merge Bones.
-                if (model2.CubeGrid.Skeleton != null)
-                {
-                    if (model1.CubeGrid.Skeleton == null)
-                        model1.CubeGrid.Skeleton = new List<BoneInfo>();
+                // TODO: Merge Bones.
+                //if (model2.CubeGrid.Skeleton != null)
+                //{
+                //    if (model1.CubeGrid.Skeleton == null)
+                //        model1.CubeGrid.Skeleton = new List<BoneInfo>();
 
-                    for (var i = model2.CubeGrid.Skeleton.Count - 1; i >= 0; i--)
-                    {
-                        var bone = model2.CubeGrid.Skeleton[i];
-                        model1.CubeGrid.Skeleton.Insert(0, new BoneInfo()
-                        {
-                            BonePosition = bone.BonePosition + offset,
-                            BoneOffset = bone.BoneOffset
-                        });
-                    }
-                }
+                //        for (var i = model2.CubeGrid.Skeleton.Count - 1; i >= 0; i--)
+                //        //foreach (var bone in model2.CubeGrid.Skeleton)
+                //        {
+                //            var bone = model2.CubeGrid.Skeleton[i];
+                //            model1.CubeGrid.Skeleton.Insert(0, new BoneInfo()
+                //            {
+                //                BonePosition = bone.BonePosition + offset,
+                //                BoneOffset = bone.BoneOffset
+                //            });
+                //        }
+                //}
 
-                // Merge ConveyorLines
-                foreach (var conveyorLine in model2.CubeGrid.ConveyorLines)
-                {
-                    // Assuming MyObjectBuilder_ConveyorLine has a Clone() method for deep copy.
-                    var newConveyorLine = (MyObjectBuilder_ConveyorLine)conveyorLine.Clone();
-                    newConveyorLine.StartPosition = conveyorLine.StartPosition + offset;
-                    newConveyorLine.EndPosition = conveyorLine.EndPosition + offset;
-                    model1.CubeGrid.ConveyorLines.Add(newConveyorLine);
-                }
-                // Note: StartDirection and EndDirection would also need transformation, but this is more complex.
+                // TODO: Merge ConveyorLines
+                // need to fix the rotation of ConveyorLines first.
 
                 return true;
             }

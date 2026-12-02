@@ -470,7 +470,7 @@ namespace SEToolbox.ImageLibrary
         // Licensed under the MIT License.
         // http://go.microsoft.com/fwlink/?LinkId=248926
 
-
+        // TODO: there are still some issues with the brightness of the returned image.
         // It is not caused by the premultiplied Alpha, as it persists with linear Alpha.
         // At this stage it looks like the SRGB, but the code I have doesn't produce the exact result, but it is very close.
 
@@ -664,7 +664,7 @@ namespace SEToolbox.ImageLibrary
                         //outPixel.b = (byte)((float)outPixel.b * outPixel.a / 255f);
                     }
 
-
+                    // TODO: SRGB check probably should be somewhere else.
                     if (dxgiFormat == ImageTextureUtil.DXGI_FORMAT.DXGI_FORMAT_BC7_UNORM_SRGB)
                     {
                         float r = outPixel.r * (1f / 255f);
@@ -1047,7 +1047,7 @@ namespace SEToolbox.ImageLibrary
             if (uNumBits > 32)
             {
                 Debugger.Break();
-
+                // TODO: this exceeds the size of the uint
             }
 
             int[] theIntArray = new int[(newBits.Length + 31) / 32];
@@ -1056,7 +1056,7 @@ namespace SEToolbox.ImageLibrary
             if (theIntArray[0] > 255)
             {
                 Debugger.Break();
-
+                // TODO: might be a converstion issue with int>uint
             }
 
             return (T)Convert.ChangeType(theIntArray[0], typeof(T));

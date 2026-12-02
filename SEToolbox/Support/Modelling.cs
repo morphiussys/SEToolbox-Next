@@ -4,7 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
     using System.Windows.Media;
-    using System.Threading.Tasks;
+    using System.Windows.Media.Media3D;
 
     using Sandbox.Common.ObjectBuilders;
     using SEToolbox.Interop;
@@ -462,8 +462,7 @@
             }
 
             // switch values around to work with current enum logic.
-            // This part can be safely parallelized as each cell's update is independent.
-            System.Threading.Tasks.Parallel.For(0, xCount, x =>
+            for (var x = 0; x < xCount; x++)
             {
                 var cx = cubic[x];
                 for (var y = 0; y < yCount; y++)
@@ -477,7 +476,7 @@
                             cy[z] = CubeType.None;
                     }
                 }
-            });
+            }
         }
 
         #endregion
@@ -1010,24 +1009,160 @@
         #endregion
 
         #region CalculateSubtractedCorners
-        // Experimental code. Removed as it was incomplete and contained vague TODOs.
+
+        // Experimental code.
+        private static void CalculateSubtractedCorners(CubeType[][][] cubic)
+        {
+            var xCount = cubic.Length;
+            var yCount = cubic[0].Length;
+            var zCount = cubic[0][0].Length;
+
+            for (int x = 0; x < xCount; x++)
+            {
+                for (int y = 0; y < yCount; y++)
+                {
+                    for (int z = 0; z < zCount; z++)
+                    {
+                        // TODO:
+                    }
+                }
+            }
+        }
+
         #endregion
 
         #region CalculateSubtractedSlopes
-        // Experimental code. Removed as it was incomplete and contained vague TODOs.
+
+        // Experimental code.
+        private static void CalculateSubtractedSlopes(CubeType[][][] cubic)
+        {
+            var xCount = cubic.Length;
+            var yCount = cubic[0].Length;
+            var zCount = cubic[0][0].Length;
+
+            for (int x = 0; x < xCount; x++)
+            {
+                for (int y = 0; y < yCount; y++)
+                {
+                    for (int z = 0; z < zCount; z++)
+                    {
+                        // TODO:
+                        if (cubic[x][y][z] == CubeType.Cube)
+                        {
+                            // TODO:
+
+                            if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, 0, +1, +1, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, 0, -1, -1, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeCenterFrontTop;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, -1, +1, 0, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, +1, -1, 0, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeLeftFrontCenter;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, +1, +1, 0, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, -1, -1, 0, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeRightFrontCenter;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, 0, +1, -1, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, 0, -1, +1, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeCenterFrontBottom;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, -1, 0, +1, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, +1, 0, -1, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeLeftCenterTop;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, +1, 0, +1, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, -1, 0, -1, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeRightCenterTop;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, -1, 0, -1, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, +1, 0, +1, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeLeftCenterBottom;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, +1, 0, -1, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, -1, 0, +1, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeRightCenterBottom;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, 0, -1, +1, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, 0, +1, -1, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeCenterBackTop;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, -1, -1, 0, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, +1, +1, 0, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeLeftBackCenter;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, +1, -1, 0, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, -1, +1, 0, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeRightBackCenter;
+                            }
+                            else if (CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, 0, -1, -1, CubeType.Cube) &&
+                                CheckAdjacentCubic(cubic, x, y, z, xCount, yCount, zCount, 0, +1, +1, CubeType.None))
+                            {
+                                cubic[x][y][z] = CubeType.SlopeCenterBackBottom;
+                            }
+
+                        }
+                    }
+                }
+            }
+        }
+
         #endregion
 
         #region CalculateSubtractedInverseCorners
-        // Experimental code. Removed as it was incomplete and contained vague TODOs.
+
+        // Experimental code.
+        private static void CalculateSubtractedInverseCorners(CubeType[][][] cubic)
+        {
+            var xCount = cubic.Length;
+            var yCount = cubic[0].Length;
+            var zCount = cubic[0][0].Length;
+
+            for (int x = 0; x < xCount; x++)
+            {
+                for (int y = 0; y < yCount; y++)
+                {
+                    for (int z = 0; z < zCount; z++)
+                    {
+                        // TODO:
+                    }
+                }
+            }
+        }
+
         #endregion
 
         #region SetCubeOrientation
 
         internal static readonly Dictionary<CubeType, SerializableBlockOrientation> CubeOrientations = new Dictionary<CubeType, SerializableBlockOrientation>()
         {
+            // TODO: Remove the Cube Armor orientation, as these appear to work fine with the Generic.
+            {CubeType.Cube, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Forward, VRageMath.Base6Directions.Direction.Up)},
 
-
-
+            // TODO: Remove the Slope Armor orientations, as these appear to work fine with the Generic.
+            {CubeType.SlopeCenterBackTop, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Down, VRageMath.Base6Directions.Direction.Forward)}, // -90 around X
+            {CubeType.SlopeRightBackCenter, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Down, VRageMath.Base6Directions.Direction.Left)},
+            {CubeType.SlopeLeftBackCenter, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Down, VRageMath.Base6Directions.Direction.Right)},
+            {CubeType.SlopeCenterBackBottom, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Forward, VRageMath.Base6Directions.Direction.Up)}, // no rotation
+            {CubeType.SlopeRightCenterTop, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Backward, VRageMath.Base6Directions.Direction.Left)},
+            {CubeType.SlopeLeftCenterTop, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Backward, VRageMath.Base6Directions.Direction.Right)},
+            {CubeType.SlopeRightCenterBottom, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Forward, VRageMath.Base6Directions.Direction.Left)}, // +90 around Z
+            {CubeType.SlopeLeftCenterBottom, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Forward, VRageMath.Base6Directions.Direction.Right)}, // -90 around Z
+            {CubeType.SlopeCenterFrontTop, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Backward, VRageMath.Base6Directions.Direction.Down)}, // 180 around X
+            {CubeType.SlopeRightFrontCenter, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Up, VRageMath.Base6Directions.Direction.Left)},
+            {CubeType.SlopeLeftFrontCenter, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Up, VRageMath.Base6Directions.Direction.Right)},
+            {CubeType.SlopeCenterFrontBottom, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Up, VRageMath.Base6Directions.Direction.Backward)},// +90 around X
 
              // Probably got the names of these all messed up in relation to their actual orientation.
             {CubeType.NormalCornerLeftFrontTop, new SerializableBlockOrientation(VRageMath.Base6Directions.Direction.Backward, VRageMath.Base6Directions.Direction.Right)},
