@@ -497,5 +497,151 @@ namespace SEToolbox.Core.Kernel
         {
             return _sector?.SectorObjects?.OfType<MyObjectBuilder_CubeGrid>().FirstOrDefault(g => g.EntityId == entityId);
         }
+
+        public MyObjectBuilder_EntityBase FindEntity(long entityId)
+        {
+            return _sector?.SectorObjects?.FirstOrDefault(e => e != null && e.EntityId == entityId);
+        }
+
+        public EntityDetail GetEntityDetail(long entityId)
+        {
+            var entity = FindEntity(entityId);
+            if (entity == null) return null;
+
+            var summary = CreateSummary(entity);
+            var pos = entity.PositionAndOrientation.HasValue
+                ? (Vector3D)entity.PositionAndOrientation.Value.Position
+                : Vector3D.Zero;
+
+            var detail = new EntityDetail
+            {
+                EntityId = entity.EntityId,
+                Kind = summary.Kind,
+                DisplayName = summary.DisplayName,
+                PosX = Math.Round(pos.X, 3),
+                PosY = Math.Round(pos.Y, 3),
+                PosZ = Math.Round(pos.Z, 3),
+                GpsTag = summary.GpsTag
+            };
+
+            if (entity is MyObjectBuilder_Planet planet)
+            {
+                detail.PlanetGenerator = planet.PlanetGenerator;
+                detail.PlanetRadius = planet.Radius;
+                detail.PlanetSeed = planet.Seed;
+                detail.PlanetGravity = planet.SurfaceGravity;
+                detail.PlanetHasAtmosphere = planet.HasAtmosphere;
+                detail.PlanetOxygenDensity = planet.AtmosphereRadius;
+            }
+            else if (entity is MyObjectBuilder_VoxelMap voxel)
+            {
+                detail.VoxelStorageName = voxel.StorageName;
+                if (!string.IsNullOrEmpty(ActiveWorld?.DirectoryPath) && !string.IsNullOrEmpty(voxel.StorageName))
+                {
+                    var vx2 = Path.Combine(ActiveWorld.DirectoryPath, voxel.StorageName + ".vx2");
+                    detail.VoxelFilePath = vx2;
+                    if (File.Exists(vx2))
+                        detail.VoxelFileSizeBytes = new FileInfo(vx2).Length;
+                }
+            }
+            else if (entity is MyObjectBuilder_Character character)
+            {
+                detail.CharacterHealth = character.Health ?? 1f;
+                detail.CharacterEnergy = character.Battery?.CurrentCapacity ?? 1f;
+                detail.CharacterOxygen = character.OxygenLevel;
+                detail.CharacterHydrogen = character.EnvironmentOxygenLevel;
+                if (character.Inventory?.Items != null)
+                {
+                    foreach (var item in character.Inventory.Items)
+                    {
+                        detail.InventoryItems.Add(new InventoryItemSummary
+                        {
+                            TypeId = item.PhysicalContent?.TypeId.ToString() ?? string.Empty,
+                            SubtypeName = item.PhysicalContent?.SubtypeName ?? string.Empty,
+                            Amount = (decimal)item.Amount
+                        });
+                    }
+                }
+            }
+            else if (entity is MyObjectBuilder_FloatingObject floating)
+            {
+                detail.FloatingItemType = floating.Item?.PhysicalContent?.TypeId.ToString() ?? string.Empty;
+                detail.FloatingItemSubtype = floating.Item?.PhysicalContent?.SubtypeName ?? string.Empty;
+                detail.FloatingAmount = floating.Item != null ? (decimal)floating.Item.Amount : 0m;
+            }
+            else if (entity is MyObjectBuilder_Meteor meteor)
+            {
+                detail.MeteorIntegrity = meteor.Integrity;
+                detail.MeteorVelocity = ((Vector3)meteor.LinearVelocity).Length();
+            }
+
+            return detail;
+        }
+
+        public bool UpdateEntityPosition(long entityId, double x, double y, double z)
+        {
+            var entity = FindEntity(entityId);
+            if (entity == null) return false;
+
+            var oldPo = entity.PositionAndOrientation;
+            var newPo = oldPo ?? new VRage.MyPositionAndOrientation(Vector3D.Zero, Vector3.Forward, Vector3.Up);
+            newPo.Position = new VRage.SerializableVector3D(x, y, z);
+
+            entity.PositionAndOrientation = newPo;
+            _undoManager.Execute(new DelegateUndoAction(
+                $"Move {entity.EntityId}",
+                () => entity.PositionAndOrientation = newPo,
+                () => entity.PositionAndOrientation = oldPo));
+            IsModified = true;
+            return true;
+        }
+
+        public bool PasteGpsPosition(long entityId, string gpsString)
+        {
+            if (!GpsCoordinate.TryParse(gpsString, out var gps))
+                return false;
+
+            return UpdateEntityPosition(entityId, gps.Position.X, gps.Position.Y, gps.Position.Z);
+        }
+
+        public bool UpdatePlanetProperties(long entityId, float radius, int seed)
+        {
+            var planet = FindEntity(entityId) as MyObjectBuilder_Planet;
+            if (planet == null) return false;
+
+            float oldRadius = planet.Radius;
+            int oldSeed = planet.Seed;
+            planet.Radius = radius;
+            planet.Seed = seed;
+
+            _undoManager.Execute(new DelegateUndoAction(
+                $"Update planet {planet.StorageName}",
+                () => { planet.Radius = radius; planet.Seed = seed; },
+                () => { planet.Radius = oldRadius; planet.Seed = oldSeed; }));
+            IsModified = true;
+            return true;
+        }
+
+        public bool UpdateCharacterStats(long entityId, float health, float energy, float oxygen)
+        {
+            var ch = FindEntity(entityId) as MyObjectBuilder_Character;
+            if (ch == null) return false;
+
+            ch.Health = health;
+            if (ch.Battery != null) ch.Battery.CurrentCapacity = energy;
+            ch.OxygenLevel = oxygen;
+            IsModified = true;
+            return true;
+        }
+
+        public bool UpdateFloatingAmount(long entityId, decimal amount)
+        {
+            var fl = FindEntity(entityId) as MyObjectBuilder_FloatingObject;
+            if (fl?.Item == null) return false;
+
+            fl.Item.Amount = (VRage.MyFixedPoint)amount;
+            IsModified = true;
+            return true;
+        }
     }
 }

@@ -68,6 +68,12 @@ namespace SEToolbox.Studio.ViewModels
                     OnPropertyChanged();
                     OnPropertyChanged(nameof(HasSelection));
                     OnPropertyChanged(nameof(IsGridSelected));
+                    OnPropertyChanged(nameof(IsPlanetSelected));
+                    OnPropertyChanged(nameof(IsVoxelSelected));
+                    OnPropertyChanged(nameof(IsCharacterSelected));
+                    OnPropertyChanged(nameof(IsFloatingSelected));
+                    OnPropertyChanged(nameof(IsMeteorSelected));
+                    SelectedDetail = value != null ? _session.GetEntityDetail(value.EntityId) : null;
                     _ = LoadSelectedEntityDetailsAsync(value);
                 }
             }
@@ -78,6 +84,20 @@ namespace SEToolbox.Studio.ViewModels
         {
             get => _currentInspection;
             set { _currentInspection = value; OnPropertyChanged(); }
+        }
+
+        private EntityDetail _selectedDetail;
+        public EntityDetail SelectedDetail
+        {
+            get => _selectedDetail;
+            set { _selectedDetail = value; OnPropertyChanged(); }
+        }
+
+        private string _pasteGpsInput = string.Empty;
+        public string PasteGpsInput
+        {
+            get => _pasteGpsInput;
+            set { _pasteGpsInput = value ?? string.Empty; OnPropertyChanged(); }
         }
 
         private Model3DGroup _previewModel;
@@ -148,6 +168,11 @@ namespace SEToolbox.Studio.ViewModels
             (SelectedEntity.Kind == EntityKind.LargeGrid ||
              SelectedEntity.Kind == EntityKind.SmallGrid ||
              SelectedEntity.Kind == EntityKind.Station);
+        public bool IsPlanetSelected => SelectedEntity?.Kind == EntityKind.Planet;
+        public bool IsVoxelSelected => SelectedEntity?.Kind == EntityKind.Voxel;
+        public bool IsCharacterSelected => SelectedEntity?.Kind == EntityKind.Character;
+        public bool IsFloatingSelected => SelectedEntity?.Kind == EntityKind.FloatingObject;
+        public bool IsMeteorSelected => SelectedEntity?.Kind == EntityKind.Meteor;
         public bool IsModified => _session.IsModified;
 
         public ICommand LoadWorldCommand { get; }
@@ -160,6 +185,11 @@ namespace SEToolbox.Studio.ViewModels
         public ICommand UndoCommand { get; }
         public ICommand RedoCommand { get; }
         public ICommand ImportBlueprintCommand { get; }
+        public ICommand ApplyPositionCommand { get; }
+        public ICommand PasteGpsCommand { get; }
+        public ICommand ApplyPlanetCommand { get; }
+        public ICommand ApplyCharacterStatsCommand { get; }
+        public ICommand ApplyFloatingAmountCommand { get; }
 
         public StudioViewModel()
         {
@@ -173,6 +203,11 @@ namespace SEToolbox.Studio.ViewModels
             UndoCommand = new RelayCommand(_ => { if (_session.Undo()) RefreshAfterEdit("Undid last action."); }, _ => _session.CanUndo);
             RedoCommand = new RelayCommand(_ => { if (_session.Redo()) RefreshAfterEdit("Redid action."); }, _ => _session.CanRedo);
             ImportBlueprintCommand = new RelayCommand(_ => ImportSelectedBlueprint(), _ => _session.IsWorldLoaded && SelectedBlueprint != null);
+            ApplyPositionCommand = new RelayCommand(_ => ApplyPosition(), _ => SelectedDetail != null);
+            PasteGpsCommand = new RelayCommand(_ => PasteGps(), _ => SelectedDetail != null && !string.IsNullOrWhiteSpace(PasteGpsInput));
+            ApplyPlanetCommand = new RelayCommand(_ => ApplyPlanet(), _ => IsPlanetSelected && SelectedDetail != null);
+            ApplyCharacterStatsCommand = new RelayCommand(_ => ApplyCharacterStats(), _ => IsCharacterSelected && SelectedDetail != null);
+            ApplyFloatingAmountCommand = new RelayCommand(_ => ApplyFloatingAmount(), _ => IsFloatingSelected && SelectedDetail != null);
         }
 
         public async Task InitializeAsync()
@@ -360,6 +395,52 @@ namespace SEToolbox.Studio.ViewModels
             int count = _session.ImportBlueprintNearPlayer(SelectedBlueprint.FilePath, -50);
             if (count > 0)
                 RefreshAfterEdit($"Imported '{SelectedBlueprint.Name}' ({count} grid(s)).");
+        }
+
+        private void ApplyPosition()
+        {
+            if (SelectedDetail == null) return;
+            if (_session.UpdateEntityPosition(SelectedDetail.EntityId, SelectedDetail.PosX, SelectedDetail.PosY, SelectedDetail.PosZ))
+            {
+                SelectedDetail = _session.GetEntityDetail(SelectedDetail.EntityId);
+                RefreshAfterEdit($"Moved {SelectedDetail.DisplayName} to ({SelectedDetail.PosX:N1}, {SelectedDetail.PosY:N1}, {SelectedDetail.PosZ:N1}).");
+            }
+        }
+
+        private void PasteGps()
+        {
+            if (SelectedDetail == null) return;
+            if (_session.PasteGpsPosition(SelectedDetail.EntityId, PasteGpsInput))
+            {
+                SelectedDetail = _session.GetEntityDetail(SelectedDetail.EntityId);
+                PasteGpsInput = string.Empty;
+                RefreshAfterEdit($"Teleported {SelectedDetail.DisplayName} to GPS coordinates.");
+            }
+            else
+            {
+                StatusText = "Invalid GPS string. Expected format: GPS:Name:X:Y:Z:";
+            }
+        }
+
+        private void ApplyPlanet()
+        {
+            if (SelectedDetail == null) return;
+            if (_session.UpdatePlanetProperties(SelectedDetail.EntityId, SelectedDetail.PlanetRadius, SelectedDetail.PlanetSeed))
+                RefreshAfterEdit($"Updated planet {SelectedDetail.DisplayName} (Radius {SelectedDetail.PlanetRadius:N0} m, Seed {SelectedDetail.PlanetSeed}).");
+        }
+
+        private void ApplyCharacterStats()
+        {
+            if (SelectedDetail == null) return;
+            if (_session.UpdateCharacterStats(SelectedDetail.EntityId, SelectedDetail.CharacterHealth, SelectedDetail.CharacterEnergy, SelectedDetail.CharacterOxygen))
+                RefreshAfterEdit($"Updated character stats for {SelectedDetail.DisplayName}.");
+        }
+
+        private void ApplyFloatingAmount()
+        {
+            if (SelectedDetail == null) return;
+            if (_session.UpdateFloatingAmount(SelectedDetail.EntityId, SelectedDetail.FloatingAmount))
+                RefreshAfterEdit($"Updated {SelectedDetail.FloatingItemSubtype} amount to {SelectedDetail.FloatingAmount}.");
         }
 
         private void RefreshAfterEdit(string status)

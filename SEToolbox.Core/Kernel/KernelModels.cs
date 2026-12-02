@@ -96,4 +96,55 @@ namespace SEToolbox.Core.Kernel
         public double BoundsY { get; set; }
         public double BoundsZ { get; set; }
     }
+
+    public sealed class InventoryItemSummary
+    {
+        public string TypeId { get; set; }
+        public string SubtypeName { get; set; }
+        public decimal Amount { get; set; }
+    }
+
+    public sealed class EntityDetail
+    {
+        public long EntityId { get; set; }
+        public EntityKind Kind { get; set; }
+        public string DisplayName { get; set; }
+
+        // Position & GPS
+        public double PosX { get; set; }
+        public double PosY { get; set; }
+        public double PosZ { get; set; }
+        public string GpsTag { get; set; }
+
+        // Planet
+        public string PlanetGenerator { get; set; }
+        public float PlanetRadius { get; set; }
+        public int PlanetSeed { get; set; }
+        public float PlanetGravity { get; set; }
+        public bool PlanetHasAtmosphere { get; set; }
+        public float PlanetOxygenDensity { get; set; }
+
+        // Voxel
+        public string VoxelStorageName { get; set; }
+        public string VoxelFilePath { get; set; }
+        public long VoxelFileSizeBytes { get; set; }
+
+        // Character
+        public float CharacterHealth { get; set; }
+        public float CharacterEnergy { get; set; }
+        public float CharacterOxygen { get; set; }
+        public float CharacterHydrogen { get; set; }
+
+        // Floating Object
+        public string FloatingItemType { get; set; }
+        public string FloatingItemSubtype { get; set; }
+        public decimal FloatingAmount { get; set; }
+
+        // Meteor
+        public float MeteorIntegrity { get; set; }
+        public double MeteorVelocity { get; set; }
+
+        // Inventory (Character / Bag)
+        public List<InventoryItemSummary> InventoryItems { get; } = new List<InventoryItemSummary>();
+    }
 }
