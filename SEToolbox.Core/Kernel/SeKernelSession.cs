@@ -155,6 +155,7 @@ namespace SEToolbox.Core.Kernel
                 return new List<EntitySummary>();
 
             return objects
+                .Where(e => e != null)
                 .AsParallel()
                 .AsOrdered()
                 .Select(CreateSummary)

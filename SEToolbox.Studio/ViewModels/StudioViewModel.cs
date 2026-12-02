@@ -219,7 +219,8 @@ namespace SEToolbox.Studio.ViewModels
             }
             catch (Exception ex)
             {
-                StatusText = $"Load failed: {ex.Message}";
+                System.IO.File.WriteAllText("studio-error.log", ex.ToString());
+                StatusText = $"Load failed ({ex.TargetSite?.Name}): {ex.Message}";
             }
             finally
             {
