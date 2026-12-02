@@ -461,7 +461,8 @@ namespace SEToolbox.Core.Kernel
         {
             return Task.Run(() =>
             {
-                SeKernelHost.LoadDefinitions();
+                SeKernelHost.Initialize();
+                try { SeKernelHost.LoadDefinitions(); } catch { }
                 ct.ThrowIfCancellationRequested();
                 var bpRoot = Path.Combine(SeKernelHost.UserDataPath, "Blueprints");
                 return BlueprintLibraryService.ScanBlueprints(bpRoot);

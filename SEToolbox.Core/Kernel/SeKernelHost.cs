@@ -28,6 +28,7 @@ namespace SEToolbox.Core.Kernel
     {
         private static readonly object SyncLock = new object();
         private static bool _initialized;
+        private static bool _definitionsLoaded;
 
         public static string GameBinPath { get; private set; }
         public static string ContentPath { get; private set; }
@@ -101,10 +102,21 @@ namespace SEToolbox.Core.Kernel
         public static void LoadDefinitions()
         {
             Initialize();
-            if (MyDefinitionManager.Static != null && MyDefinitionManager.Static.GetAllDefinitions().Any())
-                return;
+            lock (SyncLock)
+            {
+                if (_definitionsLoaded)
+                    return;
 
-            MyDefinitionManager.Static.LoadData(new List<MyObjectBuilder_Checkpoint.ModItem>());
+                if (MyDefinitionManager.Static != null)
+                {
+                    if (!MyDefinitionManager.Static.GetAllDefinitions().Any())
+                    {
+                        MyDefinitionManager.Static.PreloadDefinitions();
+                        MyDefinitionManager.Static.LoadData(new List<MyObjectBuilder_Checkpoint.ModItem>());
+                    }
+                    _definitionsLoaded = true;
+                }
+            }
         }
 
         private static string ResolveBinPath()
