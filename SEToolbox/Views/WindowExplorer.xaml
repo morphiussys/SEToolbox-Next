@@ -484,12 +484,38 @@
                             </Grid>
                         </TabItem>
                         <TabItem Header="Customizer (Ctrl+3)" Style="{StaticResource IndustrialTabItemStyle}">
-                            <StackPanel Margin="20" MaxWidth="460" HorizontalAlignment="Left">
-                                <TextBlock Text="Grid Customizer &amp; Diagnostics" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
-                                <TextBlock Text="Bulk-apply Armor Skins, edit Programmable Block C# scripts, edit LCD text, and inspect per-owner PCU." TextWrapping="Wrap" Foreground="#8A96A8" Margin="0,0,0,16" />
-                                <ui:Button Content="Open Grid Customizer (Ctrl+Shift+C)" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding GridCustomizerCommand}" Appearance="Primary" Margin="0,0,0,10" />
-                                <ui:Button Content="Open Standalone 3D Window" Icon="{ui:SymbolIcon Cube24}" Command="{Binding Preview3DCommand}" Appearance="Secondary" />
-                            </StackPanel>
+                            <Grid Margin="10">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Border Grid.Row="0" Background="#12151C" BorderBrush="#2C3340" BorderThickness="0,0,0,1" Padding="10,6" Margin="0,0,0,8">
+                                    <Grid>
+                                        <TextBlock Text="Inline Grid Customizer — Armor Skins, PB Scripts, CustomData &amp; Owner PCU" Foreground="#9CA3AF" VerticalAlignment="Center" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <ui:Button Content="All World Grids..." Icon="{ui:SymbolIcon Wrench24}" Command="{Binding GridCustomizerCommand}" Appearance="Secondary" Padding="8,4" Margin="0,0,6,0" />
+                                            <ui:Button Content="Popout 3D" Icon="{ui:SymbolIcon Cube24}" Command="{Binding Preview3DCommand}" Appearance="Secondary" Padding="8,4" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <views:ControlGridCustomizer Grid.Row="1"
+                                                             DataContext="{Binding InlineCustomizer}"
+                                                             Visibility="{Binding DataContext.HasCubeGridSelected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasCubeGridSelected}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="Select a Ship or Station to customize Armor Skins, PB Scripts, CustomData, and PCU inline."
+                                               Foreground="#8A96A8" FontSize="13" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                                    <ui:Button Content="Open World-Wide Grid Customizer" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding GridCustomizerCommand}" Appearance="Primary" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
                         </TabItem>
                     </TabControl>
                     </Grid>

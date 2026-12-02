@@ -31,132 +31,75 @@
         <TabControl Background="Transparent" BorderThickness="0">
             <TabItem Header="{Binding ClassType, Converter={StaticResource EnumToResouceConverter}}" Style="{StaticResource IndustrialTabItemStyle}">
                 <DockPanel>
-                    <Menu DockPanel.Dock="Top">
-                        <Menu.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <DockPanel HorizontalAlignment="Stretch" Height="22"/>
-                            </ItemsPanelTemplate>
-                        </Menu.ItemsPanel>
-                        <MenuItem Header="{lex:Loc CtlCubeMnuRepair}" Command="{Binding RepairObjectCommand}" Style="{StaticResource ToolBarTopMenuitem}">
-                            <MenuItem.Icon>
-                                <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=wrench}" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="{lex:Loc CtlCubeMnuSpeed}" Style="{StaticResource ToolBarTopMenuitem}">
-                            <MenuItem.Icon>
-                                <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=speedometer}" />
-                            </MenuItem.Icon>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuSpeedResetLinear}" Command="{Binding ResetLinearVelocityCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedResetLinearTooltip}">
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=media_stop}" />
-                                </MenuItem.Icon>
+                    <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,6,0,8">
+                        <ui:Button Command="{Binding RepairObjectCommand}" Content="{lex:Loc CtlCubeMnuRepair}" Icon="{ui:SymbolIcon Wrench24}" Appearance="Secondary" Margin="0,0,6,0" Padding="8,4" />
+                        <ui:Button Command="{Binding OptimizeObjectCommand}" Content="{lex:Loc CtlCubeMnuOptimize}" Icon="{ui:SymbolIcon Sparkle24}" Appearance="Secondary" Margin="0,0,6,0" Padding="8,4" ToolTip="{lex:Loc CtlCubeMnuOptimizeTooltip}" />
+                        <ui:Button Command="{Binding CopyDetailCommand}" Content="Copy Details" Icon="{ui:SymbolIcon Copy24}" Appearance="Secondary" Margin="0,0,8,0" Padding="8,4" ToolTip="{lex:Loc CtlCubeMnuCopyDetail}" />
+                        <Menu Background="Transparent" VerticalAlignment="Center">
+                            <MenuItem Header="{lex:Loc CtlCubeMnuSpeed}" Style="{StaticResource ToolBarTopMenuitem}">
+                                <MenuItem Header="{lex:Loc CtlCubeMnuSpeedResetLinear}" Command="{Binding ResetLinearVelocityCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedResetLinearTooltip}" />
+                                <MenuItem Header="{lex:Loc CtlCubeMnuSpeedResetRotation}" Command="{Binding ResetRotationVelocityCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedResetRotationTooltip}" />
+                                <MenuItem Header="{lex:Loc CtlCubeMnuSpeedReset}" Command="{Binding ResetVelocityCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedResetTooltip}" />
+                                <MenuItem Header="{lex:Loc CtlCubeMnuSpeedReverse}" Command="{Binding ReverseVelocityCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedReverseTooltip}" />
+                                <MenuItem Header="{lex:Loc CtlCubeMnuSpeedMaxToPlayer}" Command="{Binding MaxVelocityAtPlayerCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedMaxToPlayerTooltip}" />
                             </MenuItem>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuSpeedResetRotation}" Command="{Binding ResetRotationVelocityCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedResetRotationTooltip}">
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=media_stop}" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuSpeedReset}" Command="{Binding ResetVelocityCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedResetTooltip}">
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=media_stop}" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuSpeedReverse}" Command="{Binding ReverseVelocityCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedReverseTooltip}">
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=navigate_left2}" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuSpeedMaxToPlayer}" Command="{Binding MaxVelocityAtPlayerCommand}" ToolTip="{lex:Loc CtlCubeMnuSpeedMaxToPlayerTooltip}">
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=navigate_right2}" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                        </MenuItem>
-                        <MenuItem Header="{lex:Loc CtlCubeMnuConvert}" Command="{Binding ConvertGridCommand}" Style="{StaticResource ToolBarTopMenuitem}">
-                            <MenuItem.Icon>
-                                <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=transform}" />
-                            </MenuItem.Icon>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmor}">
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=shield}" />
-                                </MenuItem.Icon>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmorHeavy}" Command="{Binding ConvertGridToHeavyArmorCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertArmorHeavyTooltip}"/>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmorLight}" Command="{Binding ConvertGridToLightArmorCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertArmorLightTooltip}"/>
-                                <Separator/>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmorCorner}" Command="{Binding ConvertToCornerArmorCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertArmorCornerTooltip}"/>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmorRound}" Command="{Binding ConvertToRoundArmorCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertArmorRoundTooltip}"/>
-                            </MenuItem>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework}" Command="{Binding ConvertGridFrameworkCommand}">
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=cube_molecule}" />
-                                </MenuItem.Icon>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework0}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework0Tooltip}">
-                                    <MenuItem.CommandParameter>
-                                        <s:Double>0.005</s:Double>
-                                    </MenuItem.CommandParameter>
+                            <MenuItem Header="{lex:Loc CtlCubeMnuConvert}" Command="{Binding ConvertGridCommand}" Style="{StaticResource ToolBarTopMenuitem}">
+                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmor}">
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmorHeavy}" Command="{Binding ConvertGridToHeavyArmorCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertArmorHeavyTooltip}"/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmorLight}" Command="{Binding ConvertGridToLightArmorCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertArmorLightTooltip}"/>
+                                    <Separator/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmorCorner}" Command="{Binding ConvertToCornerArmorCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertArmorCornerTooltip}"/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertArmorRound}" Command="{Binding ConvertToRoundArmorCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertArmorRoundTooltip}"/>
                                 </MenuItem>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework25}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework25Tooltip}">
-                                    <MenuItem.CommandParameter>
-                                        <s:Double>0.25</s:Double>
-                                    </MenuItem.CommandParameter>
+                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework}" Command="{Binding ConvertGridFrameworkCommand}">
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework0}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework0Tooltip}">
+                                        <MenuItem.CommandParameter>
+                                            <s:Double>0.005</s:Double>
+                                        </MenuItem.CommandParameter>
+                                    </MenuItem>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework25}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework25Tooltip}">
+                                        <MenuItem.CommandParameter>
+                                            <s:Double>0.25</s:Double>
+                                        </MenuItem.CommandParameter>
+                                    </MenuItem>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework50}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework50Tooltip}">
+                                        <MenuItem.CommandParameter>
+                                            <s:Double>0.50</s:Double>
+                                        </MenuItem.CommandParameter>
+                                    </MenuItem>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework75}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework75Tooltip}">
+                                        <MenuItem.CommandParameter>
+                                            <s:Double>0.75</s:Double>
+                                        </MenuItem.CommandParameter>
+                                    </MenuItem>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework100}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework100Tooltip}">
+                                        <MenuItem.CommandParameter>
+                                            <s:Double>1.00</s:Double>
+                                        </MenuItem.CommandParameter>
+                                    </MenuItem>
                                 </MenuItem>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework50}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework50Tooltip}">
-                                    <MenuItem.CommandParameter>
-                                        <s:Double>0.50</s:Double>
-                                    </MenuItem.CommandParameter>
+                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertStationShip}">
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertToShip}" Command="{Binding ConvertToShipCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertToShipTooltip}" />
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertToStation}" Command="{Binding ConvertToStationCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertToStationTooltip}" />
                                 </MenuItem>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework75}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework75Tooltip}">
-                                    <MenuItem.CommandParameter>
-                                        <s:Double>0.75</s:Double>
-                                    </MenuItem.CommandParameter>
-                                </MenuItem>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertFramework100}" Command="{Binding ConvertGridToFrameworkCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertFramework100Tooltip}">
-                                    <MenuItem.CommandParameter>
-                                        <s:Double>1.00</s:Double>
-                                    </MenuItem.CommandParameter>
+                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotate}">
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateAxis}" Command="{Binding ReorientStationCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertRotateAxisTooltip}" />
+                                    <Separator/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateXpos}" Command="{Binding RotateCubesPitchPositiveCommand}"/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateXneg}" Command="{Binding RotateCubesPitchNegativeCommand}"/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateYpos}" Command="{Binding RotateCubesYawPositiveCommand}"/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateYneg}" Command="{Binding RotateCubesYawNegativeCommand}"/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateZpos}" Command="{Binding RotateCubesRollPositiveCommand}"/>
+                                    <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateZneg}" Command="{Binding RotateCubesRollNegativeCommand}"/>
                                 </MenuItem>
                             </MenuItem>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuConvertStationShip}">
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertToShip}" Command="{Binding ConvertToShipCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertToShipTooltip}" />
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertToStation}" Command="{Binding ConvertToStationCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertToStationTooltip}" />
+                            <MenuItem Header="{lex:Loc CtlCubeMnuMirror}" Style="{StaticResource ToolBarTopMenuitem}">
+                                <MenuItem Header="{lex:Loc CtlCubeMnuMirrorSymmetry}" Command="{Binding MirrorStructureByPlaneCommand}" ToolTip="{lex:Loc CtlCubeMnuMirrorSymmetryTooltip}" />
+                                <MenuItem Header="{lex:Loc CtlCubeMnuMirrorOdd}" Command="{Binding MirrorStructureGuessOddCommand}" ToolTip="{lex:Loc CtlCubeMnuMirrorOddTooltip}"/>
+                                <MenuItem Header="{lex:Loc CtlCubeMnuMirrorEven}" Command="{Binding MirrorStructureGuessEvenCommand}" ToolTip="{lex:Loc CtlCubeMnuMirrorEvenTooltip}"/>
                             </MenuItem>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotate}">
-                                <MenuItem.Icon>
-                                    <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=replace2}" />
-                                </MenuItem.Icon>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateAxis}" Command="{Binding ReorientStationCommand}" ToolTip="{lex:Loc CtlCubeMnuConvertRotateAxisTooltip}" />
-                                <Separator/>
-                                <!--<MenuItem Header="Rotate structure backward-down around X axis (+90 Pitch)" Command="{Binding RotateStructurePitchPositiveCommand}"/>
-                                <MenuItem Header="Rotate structure forward-down around X axis (-90 Pitch)" Command="{Binding RotateStructurePitchNegativeCommand}"/>
-                                <MenuItem Header="Rotate structure anti-clockwise around Y axis (+90 Yaw)" Command="{Binding RotateStructureYawPositiveCommand}"/>
-                                <MenuItem Header="Rotate structure clockwise around Y axis (-90 Yaw)" Command="{Binding RotateStructureYawNegativeCommand}"/>
-                                <MenuItem Header="Rotate structure left-down around Z axis (+90 Roll)" Command="{Binding RotateStructureRollPositiveCommand}"/>
-                                <MenuItem Header="Rotate structure right-down around Z axis (-90 Roll)" Command="{Binding RotateStructureRollNegativeCommand}"/>
-                                <Separator/>-->
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateXpos}" Command="{Binding RotateCubesPitchPositiveCommand}"/>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateXneg}" Command="{Binding RotateCubesPitchNegativeCommand}"/>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateYpos}" Command="{Binding RotateCubesYawPositiveCommand}"/>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateYneg}" Command="{Binding RotateCubesYawNegativeCommand}"/>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateZpos}" Command="{Binding RotateCubesRollPositiveCommand}"/>
-                                <MenuItem Header="{lex:Loc CtlCubeMnuConvertRotateZneg}" Command="{Binding RotateCubesRollNegativeCommand}"/>
-                            </MenuItem>
-                        </MenuItem>
-                        <MenuItem Header="{lex:Loc CtlCubeMnuMirror}">
-                            <MenuItem Header="{lex:Loc CtlCubeMnuMirrorSymmetry}" Command="{Binding MirrorStructureByPlaneCommand}" ToolTip="{lex:Loc CtlCubeMnuMirrorSymmetryTooltip}" />
-                            <MenuItem Header="{lex:Loc CtlCubeMnuMirrorOdd}" Command="{Binding MirrorStructureGuessOddCommand}" ToolTip="{lex:Loc CtlCubeMnuMirrorOddTooltip}"/>
-                            <MenuItem Header="{lex:Loc CtlCubeMnuMirrorEven}" Command="{Binding MirrorStructureGuessEvenCommand}" ToolTip="{lex:Loc CtlCubeMnuMirrorEvenTooltip}"/>
-                        </MenuItem>
-                        <MenuItem Header="{lex:Loc CtlCubeMnuOptimize}" Command="{Binding OptimizeObjectCommand}" Style="{StaticResource ToolBarTopMenuitem}" ToolTip="{lex:Loc CtlCubeMnuOptimizeTooltip}">
-                            <MenuItem.Icon>
-                                <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=sort_descending}" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem HorizontalAlignment="Right" Style="{StaticResource ToolBarTopMenuitem}" ToolTip="{lex:Loc CtlCubeMnuCopyDetail}" Command="{Binding CopyDetailCommand}">
-                            <MenuItem.Icon>
-                                <Image Width="16" Height="16" Source="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=copy}" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                    </Menu>
+                        </Menu>
+                    </WrapPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>

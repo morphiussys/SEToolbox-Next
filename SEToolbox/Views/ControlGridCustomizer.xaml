@@ -1,0 +1,101 @@
+<UserControl x:Class="SEToolbox.Views.ControlGridCustomizer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TabControl Grid.Row="0" Background="Transparent" BorderThickness="0">
+            <TabItem Header="Armor Skins" Style="{StaticResource IndustrialTabItemStyle}">
+                <StackPanel Margin="12" MaxWidth="440" HorizontalAlignment="Left">
+                    <TextBlock Text="Select or enter SkinSubtypeId (leave blank to clear):" Foreground="#9CA3AF" Margin="0,0,0,6" />
+                    <ComboBox ItemsSource="{Binding AvailableSkins}" Text="{Binding SelectedSkin, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" Margin="0,0,0,12" />
+                    <ui:Button Content="Apply Skin to Selected Grids" Icon="{ui:SymbolIcon Color24}" Command="{Binding ApplySkinCommand}" Appearance="Primary" HorizontalAlignment="Left" />
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="PB Scripts" Style="{StaticResource IndustrialTabItemStyle}">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="240" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ListBox Grid.Column="0" ItemsSource="{Binding PbScripts}" SelectedItem="{Binding SelectedPb}" Margin="0,0,8,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding BlockName}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding GridName}" FontSize="11" Foreground="#9CA3AF" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBox Grid.Row="0" Text="{Binding SelectedPb.Program, UpdateSourceTrigger=PropertyChanged}"
+                                 AcceptsReturn="True" AcceptsTab="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 FontFamily="Consolas" FontSize="12" />
+                        <ui:Button Grid.Row="1" Content="Save Script to Block" Icon="{ui:SymbolIcon Save24}" Command="{Binding SavePbScriptCommand}" Appearance="Primary" Margin="0,8,0,0" HorizontalAlignment="Right" />
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="CustomData" Style="{StaticResource IndustrialTabItemStyle}">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                        <ui:TextBox Text="{Binding CustomDataFilter, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Filter blocks..." Width="240" Margin="0,0,8,0" />
+                        <ui:Button Content="Filter" Icon="{ui:SymbolIcon Search24}" Command="{Binding FilterCustomDataCommand}" Appearance="Secondary" />
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ListBox Grid.Column="0" ItemsSource="{Binding CustomDataItems}" SelectedItem="{Binding SelectedCustomData}" Margin="0,0,8,0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding BlockName}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding GridName}" FontSize="11" Foreground="#9CA3AF" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Grid Grid.Column="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBox Grid.Row="0" Text="{Binding SelectedCustomData.CustomData, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12" />
+                            <ui:Button Grid.Row="1" Content="Save CustomData" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveCustomDataCommand}" Appearance="Primary" Margin="0,8,0,0" HorizontalAlignment="Right" />
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Owner PCU" Style="{StaticResource IndustrialTabItemStyle}">
+                <DataGrid ItemsSource="{Binding OwnerPcus}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Margin="8">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Owner ID" Binding="{Binding OwnerId}" Width="180" />
+                        <DataGridTextColumn Header="Grids" Binding="{Binding GridCount}" Width="90" />
+                        <DataGridTextColumn Header="Blocks" Binding="{Binding BlockCount}" Width="100" />
+                        <DataGridTextColumn Header="Total PCU" Binding="{Binding TotalPcu}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+        </TabControl>
+
+        <TextBlock Grid.Row="1" Text="{Binding StatusText}" Margin="8,6,8,4" VerticalAlignment="Center" Foreground="#9CA3AF" FontSize="12" />
+    </Grid>
+</UserControl>

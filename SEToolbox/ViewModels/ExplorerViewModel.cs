@@ -87,6 +87,7 @@ namespace SEToolbox.ViewModels
                 OnPropertyChanged(nameof(HasCubeGridSelected));
                 OnPropertyChanged(nameof(IsMultiVoxelSelected));
                 RefreshInlinePreview();
+                RefreshInlineCustomizer();
             };
 
             Structures = new ObservableCollection<IStructureViewBase>();
@@ -224,6 +225,30 @@ namespace SEToolbox.ViewModels
 
         private string _searchQuery = string.Empty;
         private string _entityTypeFilter = "All";
+        private GridCustomizerViewModel _inlineCustomizer;
+
+        public GridCustomizerViewModel InlineCustomizer
+        {
+            get => _inlineCustomizer;
+            set
+            {
+                if (_inlineCustomizer != value)
+                {
+                    _inlineCustomizer = value;
+                    OnPropertyChanged(nameof(InlineCustomizer));
+                }
+            }
+        }
+
+        private void RefreshInlineCustomizer()
+        {
+            var grids = Selections.OfType<StructureCubeGridViewModel>()
+                .Select(v => v.DataModel?.EntityBase as MyObjectBuilder_CubeGrid)
+                .Where(g => g != null)
+                .ToList();
+
+            InlineCustomizer = grids.Count > 0 ? new GridCustomizerViewModel(this, grids) : null;
+        }
         private System.Windows.Media.Media3D.Model3DGroup _selectedGridPreviewModel;
         private System.Windows.Media.Media3D.Point3DCollection _selectedGridWireframePoints;
         private string _selectedGridHeaderText = "Select a Ship or Station to preview in 3D";

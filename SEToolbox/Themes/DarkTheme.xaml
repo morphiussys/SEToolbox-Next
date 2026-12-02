@@ -237,4 +237,25 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- GroupBox, Separator, and ToolTip Dark Industrial Polish -->
+    <Style TargetType="{x:Type GroupBox}">
+        <Setter Property="Foreground" Value="{StaticResource NextTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="8" />
+    </Style>
+
+    <Style TargetType="{x:Type Separator}">
+        <Setter Property="Background" Value="{StaticResource NextBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NextBorderBrush}" />
+    </Style>
+
+    <Style TargetType="{x:Type ToolTip}">
+        <Setter Property="Background" Value="#1E2430" />
+        <Setter Property="Foreground" Value="#E8EDF5" />
+        <Setter Property="BorderBrush" Value="#F59E0B" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="8,4" />
+    </Style>
 </ResourceDictionary>
