@@ -12,7 +12,7 @@ namespace SEToolbox.ViewModels
 
     public sealed class BlueprintBrowserViewModel : BaseViewModel
     {
-        private readonly List<BlueprintEntry> _all;
+        private readonly List<BlueprintEntry> _all = new List<BlueprintEntry>();
         private string _searchText = string.Empty;
         private string _targetGpsText = "GPS:Spawn:0:0:0:#FF75C9F1:";
         private BlueprintEntry _selectedBlueprint;
@@ -22,10 +22,26 @@ namespace SEToolbox.ViewModels
         public BlueprintBrowserViewModel(BaseViewModel parentViewModel, string blueprintsRoot)
             : base(parentViewModel)
         {
-            _all = BlueprintLibraryService.ScanBlueprints(blueprintsRoot);
-            Blueprints = new ObservableCollection<BlueprintEntry>(_all);
-            _selectedBlueprint = Blueprints.FirstOrDefault();
-            _statusText = $"Found {_all.Count} blueprint(s) in '{blueprintsRoot}'.";
+            Blueprints = new ObservableCollection<BlueprintEntry>();
+            _statusText = $"Scanning blueprints in '{blueprintsRoot}'...";
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var scanned = BlueprintLibraryService.ScanBlueprints(blueprintsRoot);
+                sw.Stop();
+                var disp = System.Windows.Application.Current?.Dispatcher;
+                void apply()
+                {
+                    _all.Clear();
+                    _all.AddRange(scanned);
+                    ApplyFilter();
+                    StatusText = $"Found {_all.Count} blueprint(s) in {sw.ElapsedMilliseconds} ms.";
+                }
+                if (disp != null)
+                    disp.BeginInvoke((System.Action)apply);
+                else
+                    apply();
+            });
         }
 
         public ObservableCollection<BlueprintEntry> Blueprints { get; }

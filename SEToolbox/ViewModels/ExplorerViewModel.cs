@@ -223,6 +223,7 @@ namespace SEToolbox.ViewModels
         private System.Windows.Media.Media3D.Model3DGroup _selectedGridPreviewModel;
         private System.Windows.Media.Media3D.Point3DCollection _selectedGridWireframePoints;
         private string _selectedGridHeaderText = "Select a Ship or Station to preview in 3D";
+        private System.Threading.CancellationTokenSource _previewCts;
 
         public string SearchQuery
         {
@@ -318,6 +319,10 @@ namespace SEToolbox.ViewModels
 
         private void RefreshInlinePreview()
         {
+            _previewCts?.Cancel();
+            _previewCts = new System.Threading.CancellationTokenSource();
+            var token = _previewCts.Token;
+
             var gridVm = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
             var grid = gridVm?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
             if (grid == null)
@@ -328,12 +333,37 @@ namespace SEToolbox.ViewModels
                 return;
             }
 
-            SelectedGridPreviewModel = GridMeshBuilder.BuildCubeGridModel(grid);
-            SelectedGridWireframePoints = GridMeshBuilder.BuildCubeGridWireframe(grid);
             var bounds = GridMeshBuilder.ComputeGridBounds(grid);
             int blocks = grid.CubeBlocks?.Count ?? 0;
             string name = string.IsNullOrWhiteSpace(grid.DisplayName) ? "CubeGrid" : grid.DisplayName;
             SelectedGridHeaderText = $"{name} ({grid.GridSizeEnum}) — {blocks:N0} cubes | {bounds.SizeX:0.#}m × {bounds.SizeY:0.#}m × {bounds.SizeZ:0.#}m";
+
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                var model = GridMeshBuilder.BuildCubeGridModel(grid);
+                if (token.IsCancellationRequested) return;
+                var wire = GridMeshBuilder.BuildCubeGridWireframe(grid);
+                if (token.IsCancellationRequested) return;
+
+                var disp = System.Windows.Application.Current?.Dispatcher;
+                if (disp != null)
+                {
+                    disp.BeginInvoke(new Action(() =>
+                    {
+                        if (!token.IsCancellationRequested)
+                        {
+                            SelectedGridPreviewModel = model;
+                            SelectedGridWireframePoints = wire;
+                        }
+                    }));
+                }
+                else
+                {
+                    SelectedGridPreviewModel = model;
+                    SelectedGridWireframePoints = wire;
+                }
+            }, token);
         }
 
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);

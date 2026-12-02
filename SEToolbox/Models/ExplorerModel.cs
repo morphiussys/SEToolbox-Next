@@ -451,9 +451,15 @@
 
             if (ActiveWorld?.SectorData != null && ActiveWorld?.Checkpoint != null)
             {
-                foreach (var entityBase in ActiveWorld.SectorData.SectorObjects)
+                var created = ActiveWorld.SectorData.SectorObjects
+                    .AsParallel()
+                    .AsOrdered()
+                    .Select(entityBase => StructureBaseModel.Create(entityBase, ActiveWorld.Savepath))
+                    .Where(s => s != null)
+                    .ToList();
+
+                foreach (var structure in created)
                 {
-                    var structure = StructureBaseModel.Create(entityBase, ActiveWorld.Savepath);
 
                     if (structure is StructureCharacterModel)
                     {
