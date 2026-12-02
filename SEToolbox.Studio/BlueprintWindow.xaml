@@ -2,12 +2,16 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:local="clr-namespace:SEToolbox.Studio"
         Title="Blueprint Library (Ctrl+B)"
-        Width="780" Height="560"
+        Width="820" Height="580"
         WindowStartupLocation="CenterOwner"
         ExtendsContentIntoTitleBar="True"
         WindowBackdropType="None"
         Background="#11141B">
+    <Window.Resources>
+        <local:ThumbnailPathConverter x:Key="ThumbConverter" />
+    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -34,10 +38,19 @@
                   MouseDoubleClick="ListView_MouseDoubleClick">
             <ListView.View>
                 <GridView>
-                    <GridViewColumn Header="Blueprint Name" Width="360" DisplayMemberBinding="{Binding Name}" />
-                    <GridViewColumn Header="Grids" Width="80" DisplayMemberBinding="{Binding GridCount}" />
-                    <GridViewColumn Header="Blocks" Width="100" DisplayMemberBinding="{Binding BlockCount}" />
-                    <GridViewColumn Header="Est. PCU" Width="100" DisplayMemberBinding="{Binding EstimatedPcu}" />
+                    <GridViewColumn Header="Preview" Width="76">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Width="60" Height="36" Background="#0D1118" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="3" ClipToBounds="True">
+                                    <Image Source="{Binding ThumbnailPath, Converter={StaticResource ThumbConverter}}" Stretch="UniformToFill" />
+                                </Border>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Blueprint Name" Width="340" DisplayMemberBinding="{Binding Name}" />
+                    <GridViewColumn Header="Grids" Width="70" DisplayMemberBinding="{Binding GridCount}" />
+                    <GridViewColumn Header="Blocks" Width="90" DisplayMemberBinding="{Binding BlockCount}" />
+                    <GridViewColumn Header="Est. PCU" Width="90" DisplayMemberBinding="{Binding EstimatedPcu}" />
                 </GridView>
             </ListView.View>
         </ListView>
