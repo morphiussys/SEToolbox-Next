@@ -305,6 +305,9 @@
 
         public static MyCubeBlockDefinition GetCubeDefinition(MyObjectBuilderType typeId, MyCubeSize cubeSize, string subtypeName)
         {
+            if (MyDefinitionManager.Static == null)
+                return null;
+
             var def = MyDefinitionManager.Static.GetCubeBlockDefinition(new MyDefinitionId(typeId, subtypeName));
             return def != null && def.CubeSize == cubeSize ? def : null;
 

@@ -44,7 +44,16 @@ namespace SEToolbox.Core.Kernel
                 if (!Directory.Exists(savesRoot))
                     return new List<WorldInfo>();
 
-                var sbcFiles = Directory.GetFiles(savesRoot, "Sandbox.sbc", SearchOption.AllDirectories);
+                var sbcFiles = new List<string>();
+                foreach (var userDir in Directory.GetDirectories(savesRoot))
+                {
+                    foreach (var worldDir in Directory.GetDirectories(userDir))
+                    {
+                        var candidate = Path.Combine(worldDir, "Sandbox.sbc");
+                        if (File.Exists(candidate))
+                            sbcFiles.Add(candidate);
+                    }
+                }
                 Parallel.ForEach(sbcFiles, new ParallelOptions { CancellationToken = ct }, sbcPath =>
                 {
                     try
@@ -452,7 +461,7 @@ namespace SEToolbox.Core.Kernel
         {
             return Task.Run(() =>
             {
-                SeKernelHost.Initialize();
+                SeKernelHost.LoadDefinitions();
                 ct.ThrowIfCancellationRequested();
                 var bpRoot = Path.Combine(SeKernelHost.UserDataPath, "Blueprints");
                 return BlueprintLibraryService.ScanBlueprints(bpRoot);

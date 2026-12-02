@@ -141,6 +141,21 @@ namespace SEToolbox.Core.Kernel
                         return content;
                 }
             }
+
+            var steamCandidates = new[]
+            {
+                @"C:\Program Files (x86)\Steam\steamapps\common\SpaceEngineers\Content",
+                @"C:\Program Files\Steam\steamapps\common\SpaceEngineers\Content",
+                @"D:\SteamLibrary\steamapps\common\SpaceEngineers\Content",
+                @"E:\SteamLibrary\steamapps\common\SpaceEngineers\Content"
+            };
+
+            foreach (var c in steamCandidates)
+            {
+                if (Directory.Exists(c))
+                    return c;
+            }
+
             return Path.Combine(binPath ?? AppDomain.CurrentDomain.BaseDirectory, "Content");
         }
     }
