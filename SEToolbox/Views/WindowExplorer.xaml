@@ -358,7 +358,6 @@
                         <ui:Button Command="{Binding AnalyzeDependenciesCommand}" Icon="{ui:SymbolIcon ShieldCheckmark24}" Content="Mod/DLC Audit" Margin="0,0,6,0" Appearance="Secondary" />
                         <ui:Button Command="{Binding TrashCleanerCommand}" Icon="{ui:SymbolIcon Delete24}" Content="Trash Cleaner" Margin="0,0,6,0" Appearance="Secondary" />
                         <ui:Button Command="{Binding SnapToPlanetCommand}" Icon="{ui:SymbolIcon Globe24}" Content="Snap Planet" Margin="0,0,6,0" Appearance="Secondary" />
-                        <ui:Button Command="{Binding ToggleDarkThemeCommand}" Icon="{ui:SymbolIcon DarkTheme24}" Content="Theme" Appearance="Secondary" />
                     </WrapPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <RadioButton Content="All" Style="{StaticResource FilterPillRadioStyle}" IsChecked="True" Command="{Binding SetEntityFilterCommand}" CommandParameter="All" />
