@@ -1304,6 +1304,13 @@
                             gridEntityNode.CubeEntityNodes.Add(block.EntityId, new CubeEntityNode { GridConnectionType = GridConnectionType.ConnectorLock, EntityId = block.EntityId, Entity = block, RemoteEntityId = shipConnector.ConnectedEntityId });
                             continue;
                         }
+
+                        MyObjectBuilder_LandingGear landingGear = block as MyObjectBuilder_LandingGear;
+                        if (landingGear != null && landingGear.IsLocked && landingGear.AttachedEntityId.HasValue && landingGear.AttachedEntityId.Value != 0)
+                        {
+                            gridEntityNode.CubeEntityNodes.Add(block.EntityId, new CubeEntityNode { GridConnectionType = GridConnectionType.GearLock, EntityId = block.EntityId, Entity = block, RemoteEntityId = landingGear.AttachedEntityId.Value, RemoteParentEntityId = landingGear.AttachedEntityId.Value });
+                            continue;
+                        }
                     }
                 }
             }

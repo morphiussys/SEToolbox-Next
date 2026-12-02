@@ -1,0 +1,6 @@
+2026-11-29 11:42:13.868 INFO  [1] - Updater started.
+2026-11-29 11:42:13.874 DEBUG [1] - Loading settings
+2026-11-29 11:42:13.879 INFO  [1] - Current language code is: en-US
+2026-11-29 11:42:13.881 INFO  [1] - Updater task is update game files.
+2026-11-29 11:42:13.881 DEBUG [1] - Not running elevated.
+2026-11-29 11:42:13.881 DEBUG [1] - Is first updater process.

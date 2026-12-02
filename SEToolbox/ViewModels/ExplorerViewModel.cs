@@ -1013,12 +1013,12 @@
 
             Queue<StructureCubeGridModel> searchModels = new Queue<StructureCubeGridModel>();
             List<IStructureViewBase> newSelectionModels = new List<IStructureViewBase>();
-            List<long> searchedIds = new List<long>();
+            HashSet<long> visitedIds = new HashSet<long>();
 
             for (int i = 0; i < Selections.Count; i++)
             {
                 StructureCubeGridModel gridModel = Selections[i].DataModel as StructureCubeGridModel;
-                if (gridModel != null)
+                if (gridModel != null && visitedIds.Add(gridModel.EntityId))
                 {
                     searchModels.Enqueue(gridModel);
                     newSelectionModels.Add(Selections[i]);
@@ -1028,28 +1028,22 @@
             while (searchModels.Count > 0)
             {
                 StructureCubeGridModel gridModel = searchModels.Dequeue();
+                List<MyObjectBuilder_CubeGrid> list = _dataModel.GetConnectedGridNodes(gridModel, minimumConnectionType);
 
-                if (!searchedIds.Contains(gridModel.EntityId))
+                foreach (MyObjectBuilder_CubeGrid cubegrid in list)
                 {
-                    List<MyObjectBuilder_CubeGrid> list = _dataModel.GetConnectedGridNodes(gridModel, minimumConnectionType);
-
-                    foreach (MyObjectBuilder_CubeGrid cubegrid in list)
+                    if (visitedIds.Add(cubegrid.EntityId))
                     {
-                        if (!searchedIds.Contains(cubegrid.EntityId))
+                        foreach (IStructureViewBase structure in Structures)
                         {
-                            foreach (IStructureViewBase structure in Structures)
+                            if (structure.DataModel.EntityId == cubegrid.EntityId)
                             {
-                                if (structure.DataModel.EntityId == cubegrid.EntityId)
-                                {
-                                    searchModels.Enqueue((StructureCubeGridModel)structure.DataModel);
-                                    newSelectionModels.Add(structure);
-                                    break;
-                                }
+                                searchModels.Enqueue((StructureCubeGridModel)structure.DataModel);
+                                newSelectionModels.Add(structure);
+                                break;
                             }
                         }
                     }
-
-                    searchedIds.Add(gridModel.EntityId);
                 }
             }
 
@@ -1061,6 +1055,61 @@
                 foreach (IStructureViewBase structure in newSelectionModels)
                     Selections.Add(structure);
             }
+        }
+
+        public ConstructSummary GetSelectedConstructSummary(bool includeConnectorsAndLandingGear = true)
+        {
+            var root = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            if (root == null)
+                return new ConstructSummary();
+
+            var grids = Structures.OfType<StructureCubeGridViewModel>()
+                .Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid)
+                .Where(g => g != null);
+            var graph = ConstructGraph.Build(grids);
+            return graph.Summarize(root.DataModel.EntityId, includeConnectorsAndLandingGear);
+        }
+
+        public void RotateSelectedConstruct(double yawDeg, double pitchDeg, double rollDeg, bool includeConnectorsAndLandingGear = true)
+        {
+            var root = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            var rootGrid = root?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
+            if (rootGrid?.PositionAndOrientation == null)
+                return;
+
+            var grids = Structures.OfType<StructureCubeGridViewModel>()
+                .Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid)
+                .Where(g => g != null);
+            var graph = ConstructGraph.Build(grids);
+            var construct = graph.GetConnectedComponent(root.DataModel.EntityId, includeConnectorsAndLandingGear);
+            if (construct.Count == 0)
+                return;
+
+            var pivot = (Vector3D)rootGrid.PositionAndOrientation.Value.Position;
+            var q = Quaternion.CreateFromYawPitchRoll(
+                MathHelper.ToRadians((float)yawDeg),
+                MathHelper.ToRadians((float)pitchDeg),
+                MathHelper.ToRadians((float)rollDeg));
+            ConstructGraph.RotateConstructAroundPivot(construct, pivot, q);
+            _dataModel.CalcDistances();
+            IsModified = true;
+        }
+
+        public int ChangeOwnerSelectedConstruct(long ownerId, MyOwnershipShareModeEnum shareMode, bool includeConnectorsAndLandingGear = true)
+        {
+            var root = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            if (root == null)
+                return 0;
+
+            var grids = Structures.OfType<StructureCubeGridViewModel>()
+                .Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid)
+                .Where(g => g != null);
+            var graph = ConstructGraph.Build(grids);
+            var construct = graph.GetConnectedComponent(root.DataModel.EntityId, includeConnectorsAndLandingGear);
+            int count = ConstructGraph.SetConstructOwner(construct, ownerId, shareMode);
+            if (count > 0)
+                IsModified = true;
+            return count;
         }
 
         public bool GroupMoveCanExecute()
