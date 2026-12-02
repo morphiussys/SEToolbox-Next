@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Resource Include="app.ico" />
+    <Resource Include="Resources\splash_next.jpg" />
     <None Include="..\Readme.md">
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>

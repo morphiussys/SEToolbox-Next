@@ -393,7 +393,7 @@
                                     </commands:Behaviors>
                                 </ListView.Resources>
                                 <ListView.ItemContainerStyle>
-                                    <Style TargetType="ListViewItem">
+                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
                                         <Setter Property="commands:SupplementaryInteraction.Behaviors" Value="{StaticResource dragBehavior}"/>
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                     </Style>

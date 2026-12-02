@@ -50,6 +50,12 @@
     <SolidColorBrush x:Key="{x:Static SystemColors.MenuBarBrushKey}" Color="#171B24" />
     <SolidColorBrush x:Key="{x:Static SystemColors.MenuTextBrushKey}" Color="#E8EDF3" />
 
+    <!-- WPF-UI ListViewItem selection brush overrides -->
+    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#5C3D0E" />
+    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#6E4A12" />
+    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="#FFFFFF" />
+
     <!-- Industrial Filter Pill RadioButton -->
     <Style x:Key="FilterPillRadioStyle" TargetType="{x:Type RadioButton}">
         <Setter Property="Foreground" Value="{StaticResource NextMutedBrush}" />
@@ -132,7 +138,18 @@
                             <Setter TargetName="Bd" Property="Background" Value="#5C3D0E" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="#F59E0B" />
                             <Setter Property="Foreground" Value="#FFFFFF" />
+                            <Setter Property="TextElement.Foreground" Value="#FFFFFF" />
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsSelected" Value="True" />
+                                <Condition Property="Selector.IsSelectionActive" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bd" Property="Background" Value="#4D3612" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#B47209" />
+                            <Setter Property="Foreground" Value="#E8EDF5" />
+                            <Setter Property="TextElement.Foreground" Value="#E8EDF5" />
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
