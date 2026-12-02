@@ -354,29 +354,47 @@ namespace SEToolbox.Core.Kernel
         private static void AddQuad(GridMeshData mesh, float x, float y, float z, int nx, int ny, int nz, float h)
         {
             int idx = mesh.Positions.Count;
-            if (nx != 0)
+            if (nx > 0)
             {
-                float s = nx > 0 ? 1f : -1f;
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z - h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z - h * s));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z + h * s));
                 mesh.Positions.Add(new MeshPoint3(x, y - h, z + h));
+                mesh.Positions.Add(new MeshPoint3(x, y - h, z - h));
+                mesh.Positions.Add(new MeshPoint3(x, y + h, z - h));
+                mesh.Positions.Add(new MeshPoint3(x, y + h, z + h));
             }
-            else if (ny != 0)
+            else if (nx < 0)
             {
-                float s = ny > 0 ? 1f : -1f;
+                mesh.Positions.Add(new MeshPoint3(x, y - h, z - h));
+                mesh.Positions.Add(new MeshPoint3(x, y - h, z + h));
+                mesh.Positions.Add(new MeshPoint3(x, y + h, z + h));
+                mesh.Positions.Add(new MeshPoint3(x, y + h, z - h));
+            }
+            else if (ny > 0)
+            {
+                mesh.Positions.Add(new MeshPoint3(x - h, y, z + h));
+                mesh.Positions.Add(new MeshPoint3(x + h, y, z + h));
+                mesh.Positions.Add(new MeshPoint3(x + h, y, z - h));
                 mesh.Positions.Add(new MeshPoint3(x - h, y, z - h));
-                mesh.Positions.Add(new MeshPoint3(x - h * s, y, z + h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z + h * s));
-                mesh.Positions.Add(new MeshPoint3(x + h * s, y, z - h));
+            }
+            else if (ny < 0)
+            {
+                mesh.Positions.Add(new MeshPoint3(x - h, y, z - h));
+                mesh.Positions.Add(new MeshPoint3(x + h, y, z - h));
+                mesh.Positions.Add(new MeshPoint3(x + h, y, z + h));
+                mesh.Positions.Add(new MeshPoint3(x - h, y, z + h));
+            }
+            else if (nz > 0)
+            {
+                mesh.Positions.Add(new MeshPoint3(x - h, y - h, z));
+                mesh.Positions.Add(new MeshPoint3(x + h, y - h, z));
+                mesh.Positions.Add(new MeshPoint3(x + h, y + h, z));
+                mesh.Positions.Add(new MeshPoint3(x - h, y + h, z));
             }
             else
             {
-                float s = nz > 0 ? 1f : -1f;
+                mesh.Positions.Add(new MeshPoint3(x + h, y - h, z));
                 mesh.Positions.Add(new MeshPoint3(x - h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x + h * s, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x + h * s, y + h, z));
                 mesh.Positions.Add(new MeshPoint3(x - h, y + h, z));
+                mesh.Positions.Add(new MeshPoint3(x + h, y + h, z));
             }
 
             mesh.TriangleIndices.Add(idx);
