@@ -17,6 +17,7 @@ namespace SEToolbox.ViewModels
         private string _targetGpsText = "GPS:Spawn:0:0:0:#FF75C9F1:";
         private BlueprintEntry _selectedBlueprint;
         private string _statusText;
+        private bool? _closeResult;
 
         public BlueprintBrowserViewModel(BaseViewModel parentViewModel, string blueprintsRoot)
             : base(parentViewModel)
@@ -50,7 +51,18 @@ namespace SEToolbox.ViewModels
         public BlueprintEntry SelectedBlueprint
         {
             get => _selectedBlueprint;
-            set { _selectedBlueprint = value; OnPropertyChanged(nameof(SelectedBlueprint)); }
+            set
+            {
+                _selectedBlueprint = value;
+                OnPropertyChanged(nameof(SelectedBlueprint));
+                System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        public bool? CloseResult
+        {
+            get => _closeResult;
+            set { _closeResult = value; OnPropertyChanged(nameof(CloseResult)); }
         }
 
         public string StatusText
@@ -84,6 +96,8 @@ namespace SEToolbox.ViewModels
             var grids = BlueprintLibraryService.CloneGridsAtPosition(_selectedBlueprint.FilePath, pos);
             ImportedGrids.AddRange(grids);
             StatusText = $"Staged {grids.Count} grid(s) from '{_selectedBlueprint.Name}' at {pos.X:0.#}, {pos.Y:0.#}, {pos.Z:0.#}.";
+            if (grids.Count > 0)
+                CloseResult = true;
         }
     }
 }
