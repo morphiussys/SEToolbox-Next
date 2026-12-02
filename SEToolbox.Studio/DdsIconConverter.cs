@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using SEToolbox.Core.Kernel;
 using SEToolbox.ImageLibrary;
 
@@ -31,7 +32,22 @@ namespace SEToolbox.Studio
 
                 using (var ms = new MemoryStream(bytes))
                 {
-                    var img = ImageTextureUtil.CreateImage(ms, 0, 24, 24, false);
+                    ImageSource img;
+                    if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var bmp = new BitmapImage();
+                        bmp.BeginInit();
+                        bmp.CacheOption = BitmapCacheOption.OnLoad;
+                        bmp.DecodePixelWidth = 24;
+                        bmp.DecodePixelHeight = 24;
+                        bmp.StreamSource = ms;
+                        bmp.EndInit();
+                        img = bmp;
+                    }
+                    else
+                    {
+                        img = ImageTextureUtil.CreateImage(ms, 0, 24, 24, false);
+                    }
                     if (img != null && img.CanFreeze)
                         img.Freeze();
                     Cache[path] = img;

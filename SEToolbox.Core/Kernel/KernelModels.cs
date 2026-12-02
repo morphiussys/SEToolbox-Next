@@ -109,6 +109,8 @@ namespace SEToolbox.Core.Kernel
     {
         public string TypeId { get; set; }
         public string SubtypeName { get; set; }
+        public string FriendlyName { get; set; }
+        public string IconPath { get; set; }
         public decimal Amount { get; set; }
     }
 
@@ -161,9 +163,12 @@ namespace SEToolbox.Core.Kernel
         public string TypeId { get; set; }
         public string SubtypeName { get; set; }
         public string FriendlyName { get; set; }
+        public string IconPath { get; set; }
         public int Count { get; set; }
         public int TotalPcu { get; set; }
         public double TotalMassKg { get; set; }
+        public double BuildTimeSeconds { get; set; }
+        public string FormattedBuildTime { get; set; }
     }
 
     public sealed class WorldResourceSummary
@@ -179,6 +184,8 @@ namespace SEToolbox.Core.Kernel
         public int TotalBlocks { get; set; }
         public int TotalPcu { get; set; }
         public int DamagedBlocks { get; set; }
+        public double TotalBuildTimeSeconds { get; set; }
+        public string FormattedBuildTime { get; set; }
         public List<WorldComponentSummary> Components { get; } = new List<WorldComponentSummary>();
     }
 

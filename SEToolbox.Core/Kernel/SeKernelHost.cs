@@ -99,6 +99,24 @@ namespace SEToolbox.Core.Kernel
                 MyFileSystem.Init(ContentPath, UserDataPath);
                 MyFileSystem.InitUserSpecific(null);
 
+                try
+                {
+                    var localizationPath = Path.Combine(ContentPath, "Data", "Localization");
+                    if (Directory.Exists(localizationPath))
+                    {
+                        var codes = System.Threading.Thread.CurrentThread.CurrentUICulture.IetfLanguageTag
+                            .Split(new[] { '-' }, StringSplitOptions.RemoveEmptyEntries);
+                        var maincode = codes.Length > 0 ? codes[0] : "en";
+                        var subcode = codes.Length > 1 ? codes[1] : null;
+                        MyTexts.Clear();
+                        MyTexts.LoadTexts(localizationPath, maincode, subcode);
+                    }
+                }
+                catch
+                {
+                    // Localization loading is best-effort; fallback to subtype names if missing.
+                }
+
                 MyVRage.Init(new ToolboxPlatform());
                 MyVRage.Platform.Init();
                 ParallelTasks.Parallel.Scheduler = new ParallelTasks.PrioritizedScheduler(Math.Max(Environment.ProcessorCount / 2, 1), amd: true, setup: null);

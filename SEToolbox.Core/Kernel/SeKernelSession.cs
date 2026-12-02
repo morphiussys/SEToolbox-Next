@@ -311,10 +311,7 @@ namespace SEToolbox.Core.Kernel
                         if (b.IntegrityPercent < 0.9999f) result.DamagedCount++;
                         if (b.BuildPercent < 0.9999f) result.IncompleteCount++;
 
-                        string iconRel = def?.Icons != null && def.Icons.Length > 0 ? def.Icons[0] : null;
-                        string iconFull = !string.IsNullOrWhiteSpace(iconRel) && !string.IsNullOrEmpty(SeKernelHost.ContentPath)
-                            ? Path.Combine(SeKernelHost.ContentPath, iconRel)
-                            : null;
+                        string iconFull = ResolveIconPath(def?.Icons);
                         var rgb = SeHsvToRgb(b.ColorMaskHSV);
 
                         result.Cubes.Add(new CubeSummary
@@ -322,7 +319,7 @@ namespace SEToolbox.Core.Kernel
                             EntityId = b.EntityId,
                             TypeId = b.TypeId.ToString(),
                             SubtypeName = b.SubtypeName,
-                            FriendlyName = def?.DisplayNameText ?? b.SubtypeName ?? b.TypeId.ToString(),
+                            FriendlyName = ResolveFriendlyName(def?.DisplayNameText, b.SubtypeName, b.TypeId.ToString()),
                             BuildPercent = Math.Round(b.BuildPercent * 100.0, 2),
                             Pcu = pcu,
                             OwnerId = b.Owner,
@@ -611,14 +608,10 @@ namespace SEToolbox.Core.Kernel
                 detail.CharacterHydrogen = character.EnvironmentOxygenLevel;
                 if (character.Inventory?.Items != null)
                 {
+                    SeKernelHost.LoadDefinitions();
                     foreach (var item in character.Inventory.Items)
                     {
-                        detail.InventoryItems.Add(new InventoryItemSummary
-                        {
-                            TypeId = item.PhysicalContent?.TypeId.ToString() ?? string.Empty,
-                            SubtypeName = item.PhysicalContent?.SubtypeName ?? string.Empty,
-                            Amount = (decimal)item.Amount
-                        });
+                        detail.InventoryItems.Add(CreateInventoryItemSummary(item));
                     }
                 }
             }
@@ -825,7 +818,9 @@ namespace SEToolbox.Core.Kernel
                             var def = SpaceEngineersApi.GetCubeDefinition(b.TypeId, grid.GridSizeEnum, b.SubtypeName);
                             int pcu = def?.PCU ?? 1;
                             float mass = def?.Mass ?? 0f;
+                            double buildTime = (def != null && def.IntegrityPointsPerSec > 0f) ? def.MaxIntegrity / def.IntegrityPointsPerSec : 0.0;
                             report.TotalPcu += pcu;
+                            report.TotalBuildTimeSeconds += buildTime;
 
                             string key = $"{grid.GridSizeEnum}:{b.TypeId}:{b.SubtypeName}";
                             if (!dict.TryGetValue(key, out var item))
@@ -834,13 +829,15 @@ namespace SEToolbox.Core.Kernel
                                 {
                                     TypeId = b.TypeId.ToString(),
                                     SubtypeName = b.SubtypeName ?? b.TypeId.ToString(),
-                                    FriendlyName = def?.DisplayNameText ?? b.SubtypeName ?? b.TypeId.ToString()
+                                    FriendlyName = ResolveFriendlyName(def?.DisplayNameText, b.SubtypeName, b.TypeId.ToString()),
+                                    IconPath = ResolveIconPath(def?.Icons)
                                 };
                                 dict[key] = item;
                             }
                             item.Count++;
                             item.TotalPcu += pcu;
                             item.TotalMassKg += mass;
+                            item.BuildTimeSeconds += buildTime;
                         }
                     }
                     else if (entity is MyObjectBuilder_Planet) report.PlanetCount++;
@@ -849,6 +846,9 @@ namespace SEToolbox.Core.Kernel
                     else if (entity is MyObjectBuilder_FloatingObject) report.FloatingCount++;
                 }
 
+                foreach (var comp in dict.Values)
+                    comp.FormattedBuildTime = FormatBuildTime(comp.BuildTimeSeconds);
+                report.FormattedBuildTime = FormatBuildTime(report.TotalBuildTimeSeconds);
                 report.Components.AddRange(dict.Values.OrderByDescending(c => c.Count));
                 return report;
             }, ct);
@@ -1610,14 +1610,10 @@ namespace SEToolbox.Core.Kernel
             var inv = GetBlockInventory(target);
             if (inv?.Items != null)
             {
+                SeKernelHost.LoadDefinitions();
                 foreach (var item in inv.Items)
                 {
-                    list.Add(new InventoryItemSummary
-                    {
-                        TypeId = item.PhysicalContent?.TypeId.ToString() ?? string.Empty,
-                        SubtypeName = item.PhysicalContent?.SubtypeName ?? string.Empty,
-                        Amount = (decimal)item.Amount
-                    });
+                    list.Add(CreateInventoryItemSummary(item));
                 }
             }
             return list;
@@ -1695,7 +1691,9 @@ namespace SEToolbox.Core.Kernel
                     var def = SpaceEngineersApi.GetCubeDefinition(b.TypeId, grid.GridSizeEnum, b.SubtypeName);
                     int pcu = def?.PCU ?? 1;
                     float mass = def?.Mass ?? 0f;
+                    double buildTime = (def != null && def.IntegrityPointsPerSec > 0f) ? def.MaxIntegrity / def.IntegrityPointsPerSec : 0.0;
                     summary.TotalPcu += pcu;
+                    summary.TotalBuildTimeSeconds += buildTime;
 
                     string key = $"{b.TypeId}:{b.SubtypeName}";
                     if (!dict.TryGetValue(key, out var item))
@@ -1704,18 +1702,74 @@ namespace SEToolbox.Core.Kernel
                         {
                             TypeId = b.TypeId.ToString(),
                             SubtypeName = b.SubtypeName ?? b.TypeId.ToString(),
-                            FriendlyName = def?.DisplayNameText ?? b.SubtypeName ?? b.TypeId.ToString()
+                            FriendlyName = ResolveFriendlyName(def?.DisplayNameText, b.SubtypeName, b.TypeId.ToString()),
+                            IconPath = ResolveIconPath(def?.Icons)
                         };
                         dict[key] = item;
                     }
                     item.Count++;
                     item.TotalPcu += pcu;
                     item.TotalMassKg += mass;
+                    item.BuildTimeSeconds += buildTime;
                 }
 
+                foreach (var comp in dict.Values)
+                    comp.FormattedBuildTime = FormatBuildTime(comp.BuildTimeSeconds);
+                summary.FormattedBuildTime = FormatBuildTime(summary.TotalBuildTimeSeconds);
                 summary.Components.AddRange(dict.Values.OrderByDescending(c => c.Count));
                 return summary;
             }, ct);
+        }
+
+        private static string ResolveFriendlyName(string displayNameText, string subtypeName, string typeId)
+        {
+            if (!string.IsNullOrWhiteSpace(displayNameText))
+                return displayNameText;
+            if (!string.IsNullOrWhiteSpace(subtypeName))
+                return subtypeName;
+            return typeId ?? string.Empty;
+        }
+
+        private static string ResolveIconPath(string[] icons)
+        {
+            var iconRel = icons != null && icons.Length > 0 ? icons[0] : null;
+            return !string.IsNullOrWhiteSpace(iconRel) && !string.IsNullOrEmpty(SeKernelHost.ContentPath)
+                ? Path.Combine(SeKernelHost.ContentPath, iconRel)
+                : null;
+        }
+
+        private static InventoryItemSummary CreateInventoryItemSummary(MyObjectBuilder_InventoryItem item)
+        {
+            var content = item?.PhysicalContent;
+            var typeIdStr = content?.TypeId.ToString() ?? string.Empty;
+            var subtype = content?.SubtypeName ?? string.Empty;
+            Sandbox.Definitions.MyPhysicalItemDefinition physDef = null;
+            if (content != null && Sandbox.Definitions.MyDefinitionManager.Static != null)
+            {
+                Sandbox.Definitions.MyDefinitionManager.Static.TryGetPhysicalItemDefinition(
+                    new VRage.Game.MyDefinitionId(content.TypeId, content.SubtypeId), out physDef);
+            }
+
+            return new InventoryItemSummary
+            {
+                TypeId = typeIdStr,
+                SubtypeName = subtype,
+                FriendlyName = ResolveFriendlyName(physDef?.DisplayNameText, subtype, typeIdStr),
+                IconPath = ResolveIconPath(physDef?.Icons),
+                Amount = item != null ? (decimal)item.Amount : 0m
+            };
+        }
+
+        private static string FormatBuildTime(double totalSeconds)
+        {
+            if (totalSeconds <= 0)
+                return "0s";
+            var ts = TimeSpan.FromSeconds(totalSeconds);
+            if (ts.TotalHours >= 1)
+                return $"{(int)ts.TotalHours}h {ts.Minutes:D2}m {ts.Seconds:D2}s";
+            if (ts.TotalMinutes >= 1)
+                return $"{ts.Minutes}m {ts.Seconds:D2}s";
+            return $"{totalSeconds:0.0}s";
         }
     }
 }

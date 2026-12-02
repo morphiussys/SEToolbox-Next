@@ -489,7 +489,7 @@ namespace SEToolbox.Studio.ViewModels
                 GridConstruction.Clear();
                 foreach (var c in constTask.Result.Components)
                     GridConstruction.Add(c);
-                GridConstructionSummary = $"Total Blocks: {constTask.Result.TotalBlocks:#,##0} | Total PCU: {constTask.Result.TotalPcu:#,##0} | Damaged: {constTask.Result.DamagedBlocks:#,##0}";
+                GridConstructionSummary = $"Total Blocks: {constTask.Result.TotalBlocks:#,##0} | Total PCU: {constTask.Result.TotalPcu:#,##0} | Damaged: {constTask.Result.DamagedBlocks:#,##0} | Est. Build Time: {constTask.Result.FormattedBuildTime}";
 
                 AvailableCubeSubtypes.Clear();
                 foreach (var s in _session.GetAvailableCubeSubtypes(entity.Kind != EntityKind.SmallGrid))

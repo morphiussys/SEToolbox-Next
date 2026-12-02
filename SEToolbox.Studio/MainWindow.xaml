@@ -349,8 +349,15 @@
                                             <ListView ItemsSource="{Binding SelectedDetail.InventoryItems}" MaxHeight="240">
                                                 <ListView.View>
                                                     <GridView>
-                                                        <GridViewColumn Header="Type" Width="180" DisplayMemberBinding="{Binding TypeId}" />
-                                                        <GridViewColumn Header="Item" Width="180" DisplayMemberBinding="{Binding SubtypeName}" />
+                                                        <GridViewColumn Header="Icon" Width="36">
+                                                            <GridViewColumn.CellTemplate>
+                                                                <DataTemplate>
+                                                                    <Image Width="20" Height="20" Source="{Binding IconPath, Converter={StaticResource DdsConverter}}" SnapsToDevicePixels="True" />
+                                                                </DataTemplate>
+                                                            </GridViewColumn.CellTemplate>
+                                                        </GridViewColumn>
+                                                        <GridViewColumn Header="Item" Width="210" DisplayMemberBinding="{Binding FriendlyName}" />
+                                                        <GridViewColumn Header="Type" Width="150" DisplayMemberBinding="{Binding TypeId}" />
                                                         <GridViewColumn Header="Amount" Width="90" DisplayMemberBinding="{Binding Amount}" />
                                                     </GridView>
                                                 </ListView.View>
@@ -461,8 +468,15 @@
                                         <ListView Grid.Row="1" ItemsSource="{Binding CubeInventory}" SelectedItem="{Binding SelectedInventoryItem}">
                                             <ListView.View>
                                                 <GridView>
-                                                    <GridViewColumn Header="Type" Width="170" DisplayMemberBinding="{Binding TypeId}" />
-                                                    <GridViewColumn Header="Item" Width="180" DisplayMemberBinding="{Binding SubtypeName}" />
+                                                    <GridViewColumn Header="Icon" Width="36">
+                                                        <GridViewColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <Image Width="20" Height="20" Source="{Binding IconPath, Converter={StaticResource DdsConverter}}" SnapsToDevicePixels="True" />
+                                                            </DataTemplate>
+                                                        </GridViewColumn.CellTemplate>
+                                                    </GridViewColumn>
+                                                    <GridViewColumn Header="Item" Width="200" DisplayMemberBinding="{Binding FriendlyName}" />
+                                                    <GridViewColumn Header="Type" Width="150" DisplayMemberBinding="{Binding TypeId}" />
                                                     <GridViewColumn Header="Amount" Width="90" DisplayMemberBinding="{Binding Amount}" />
                                                 </GridView>
                                             </ListView.View>
@@ -563,9 +577,16 @@
                                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                                     <ListView.View>
                                         <GridView>
-                                            <GridViewColumn Header="Block" Width="240" DisplayMemberBinding="{Binding FriendlyName}" />
-                                            <GridViewColumn Header="Subtype" Width="220" DisplayMemberBinding="{Binding SubtypeName}" />
+                                            <GridViewColumn Header="Icon" Width="36">
+                                                <GridViewColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Image Width="20" Height="20" Source="{Binding IconPath, Converter={StaticResource DdsConverter}}" SnapsToDevicePixels="True" />
+                                                    </DataTemplate>
+                                                </GridViewColumn.CellTemplate>
+                                            </GridViewColumn>
+                                            <GridViewColumn Header="Block" Width="260" DisplayMemberBinding="{Binding FriendlyName}" />
                                             <GridViewColumn Header="Count" Width="80" DisplayMemberBinding="{Binding Count, StringFormat='{}{0:#,##0}'}" />
+                                            <GridViewColumn Header="Est. Time" Width="95" DisplayMemberBinding="{Binding FormattedBuildTime}" />
                                             <GridViewColumn Header="PCU" Width="85" DisplayMemberBinding="{Binding TotalPcu, StringFormat='{}{0:#,##0}'}" />
                                             <GridViewColumn Header="Mass (kg)" Width="110" DisplayMemberBinding="{Binding TotalMassKg, StringFormat='{}{0:#,##0.0}'}" />
                                         </GridView>
