@@ -403,22 +403,24 @@ namespace SEToolbox.Studio.ViewModels
         {
             LoadSavedSettings();
             IsBusy = true;
-            StatusText = "Scanning Space Engineers saves & blueprints...";
+            StatusText = "Scanning Space Engineers saves...";
             try
             {
-                var worldsTask = _session.DiscoverWorldsAsync();
-                var bpTask = _session.ScanBlueprintsAsync();
-                await Task.WhenAll(worldsTask, bpTask);
-
+                var worlds = await _session.DiscoverWorldsAsync();
                 Worlds.Clear();
-                foreach (var w in worldsTask.Result)
+                foreach (var w in worlds)
                     Worlds.Add(w);
                 if (Worlds.Count > 0)
                     SelectedWorld = Worlds[0];
 
-                _allBlueprints = bpTask.Result;
+                StatusText = $"Found {Worlds.Count} world(s). Scanning blueprints...";
+                IsBusy = false;
+
+                var blueprints = await _session.ScanBlueprintsAsync();
+                _allBlueprints = blueprints;
                 ApplyBlueprintFilter();
-                StatusText = $"Found {Worlds.Count} world(s) and {_allBlueprints.Count} blueprint(s).";
+                if (!IsBusy)
+                    StatusText = $"Found {Worlds.Count} world(s) and {_allBlueprints.Count} blueprint(s).";
             }
             catch (Exception ex)
             {

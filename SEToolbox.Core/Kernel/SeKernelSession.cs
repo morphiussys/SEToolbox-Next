@@ -54,6 +54,15 @@ namespace SEToolbox.Core.Kernel
                             sbcFiles.Add(candidate);
                     }
                 }
+
+                var cachePath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "SEToolbox",
+                    "world-cache.tsv");
+                var cachedEntries = LoadWorldScanCache(cachePath);
+                bool cacheDirty = false;
+                var updatedCache = new ConcurrentDictionary<string, (long Ticks, long Size, string Name, string GameMode, string SectorPath)>(StringComparer.OrdinalIgnoreCase);
+
                 Parallel.ForEach(sbcFiles, new ParallelOptions { CancellationToken = ct }, sbcPath =>
                 {
                     try
@@ -61,9 +70,31 @@ namespace SEToolbox.Core.Kernel
                         var dir = Path.GetDirectoryName(sbcPath);
                         if (string.IsNullOrEmpty(dir)) return;
 
+                        var fi = new FileInfo(sbcPath);
+                        long ticks = fi.LastWriteTimeUtc.Ticks;
+                        long size = fi.Length;
+
+                        if (cachedEntries.TryGetValue(sbcPath, out var cached) &&
+                            cached.Ticks == ticks && cached.Size == size &&
+                            !string.IsNullOrEmpty(cached.SectorPath) && File.Exists(cached.SectorPath))
+                        {
+                            updatedCache[sbcPath] = cached;
+                            results.Add(new WorldInfo
+                            {
+                                Name = cached.Name,
+                                DirectoryPath = dir,
+                                SandboxPath = sbcPath,
+                                SectorPath = cached.SectorPath,
+                                LastSavedUtc = new DateTime(ticks, DateTimeKind.Utc),
+                                GameMode = cached.GameMode
+                            });
+                            return;
+                        }
+
                         var sectorPath = Path.Combine(dir, "SANDBOX_0_0_0_.sbs");
                         var binSectorPath = Path.Combine(dir, "SANDBOX_0_0_0_.sbsB5");
-                        if (!File.Exists(sectorPath) && !File.Exists(binSectorPath))
+                        var resolvedSector = File.Exists(sectorPath) ? sectorPath : (File.Exists(binSectorPath) ? binSectorPath : null);
+                        if (resolvedSector == null)
                             return;
 
                         string name = Path.GetFileName(dir);
@@ -75,13 +106,15 @@ namespace SEToolbox.Core.Kernel
                             gameMode = cp.Settings?.GameMode.ToString() ?? "Survival";
                         }
 
+                        cacheDirty = true;
+                        updatedCache[sbcPath] = (ticks, size, name, gameMode, resolvedSector);
                         results.Add(new WorldInfo
                         {
                             Name = name,
                             DirectoryPath = dir,
                             SandboxPath = sbcPath,
-                            SectorPath = File.Exists(sectorPath) ? sectorPath : binSectorPath,
-                            LastSavedUtc = File.GetLastWriteTimeUtc(sbcPath),
+                            SectorPath = resolvedSector,
+                            LastSavedUtc = new DateTime(ticks, DateTimeKind.Utc),
                             GameMode = gameMode
                         });
                     }
@@ -91,9 +124,54 @@ namespace SEToolbox.Core.Kernel
                     }
                 });
 
+                if (cacheDirty || updatedCache.Count != cachedEntries.Count)
+                    SaveWorldScanCache(cachePath, updatedCache);
+
                 return results.OrderByDescending(w => w.LastSavedUtc).ToList();
             }, ct);
         }
+
+        private static Dictionary<string, (long Ticks, long Size, string Name, string GameMode, string SectorPath)> LoadWorldScanCache(string cachePath)
+        {
+            var dict = new Dictionary<string, (long, long, string, string, string)>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!File.Exists(cachePath)) return dict;
+                foreach (var line in File.ReadAllLines(cachePath))
+                {
+                    var parts = line.Split('\t');
+                    if (parts.Length >= 6 &&
+                        long.TryParse(parts[1], out long ticks) &&
+                        long.TryParse(parts[2], out long size))
+                    {
+                        dict[parts[0]] = (ticks, size, parts[3], parts[4], parts[5]);
+                    }
+                }
+            }
+            catch { }
+            return dict;
+        }
+
+        private static void SaveWorldScanCache(string cachePath, ConcurrentDictionary<string, (long Ticks, long Size, string Name, string GameMode, string SectorPath)> entries)
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(cachePath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                var lines = entries.Select(kv => string.Join("\t",
+                    SanitizeCacheField(kv.Key),
+                    kv.Value.Ticks.ToString(),
+                    kv.Value.Size.ToString(),
+                    SanitizeCacheField(kv.Value.Name),
+                    SanitizeCacheField(kv.Value.GameMode),
+                    SanitizeCacheField(kv.Value.SectorPath)));
+                File.WriteAllLines(cachePath, lines);
+            }
+            catch { }
+        }
+
+        private static string SanitizeCacheField(string value) =>
+            (value ?? string.Empty).Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
 
         public WorldInfo CreateWorldInfoFromSandbox(string sandboxSbcPath)
         {
@@ -834,7 +912,6 @@ namespace SEToolbox.Core.Kernel
             return Task.Run(() =>
             {
                 SeKernelHost.Initialize();
-                try { SeKernelHost.LoadDefinitions(); } catch { }
                 ct.ThrowIfCancellationRequested();
                 var bpRoot = Path.Combine(SeKernelHost.UserDataPath, "Blueprints");
                 return BlueprintLibraryService.ScanBlueprints(bpRoot);
