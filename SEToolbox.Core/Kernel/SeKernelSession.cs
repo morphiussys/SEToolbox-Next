@@ -563,19 +563,33 @@ namespace SEToolbox.Core.Kernel
                 }
             }
 
-            void EmitCornerPyramid(float topY, float minX = float.NaN, float minZ = float.NaN)
+            void EmitCornerFromAnchor(Vector3 c, Vector3 px, Vector3 pz, Vector3 top, bool flipWinding)
             {
-                if (float.IsNaN(minX)) minX = -h;
-                if (float.IsNaN(minZ)) minZ = -h;
-                // Tall corner at (minX, topY, minZ) tapering to (+h, -h, minZ) and (minX, -h, +h).
-                var bfl = new Vector3(minX, -h, minZ);
-                var bfr = new Vector3(h, -h, minZ);
-                var bbl = new Vector3(minX, -h, h);
-                var tfl = new Vector3(minX, topY, minZ);
-                AddTri(bfl, bfr, bbl); // bottom (-Y)
-                AddTri(bfl, tfl, bfr); // front (-Z)
-                AddTri(bfl, bbl, tfl); // left (-X)
-                AddTri(tfl, bbl, bfr); // diagonal slope (+X, +Y, +Z)
+                if (!flipWinding)
+                {
+                    AddTri(c, pz, px);
+                    AddTri(c, px, top);
+                    AddTri(c, top, pz);
+                    AddTri(top, px, pz);
+                }
+                else
+                {
+                    AddTri(c, px, pz);
+                    AddTri(c, top, px);
+                    AddTri(c, pz, top);
+                    AddTri(top, pz, px);
+                }
+            }
+
+            void EmitCornerPyramid(float topY)
+            {
+                // Standard Corner / Corner2Base: tall corner at (-h, topY, -h)
+                EmitCornerFromAnchor(
+                    new Vector3(-h, -h, -h),
+                    new Vector3(h, -h, -h),
+                    new Vector3(-h, -h, h),
+                    new Vector3(-h, topY, -h),
+                    flipWinding: true);
             }
 
             switch (topology)
@@ -631,8 +645,13 @@ namespace SEToolbox.Core.Kernel
 
                 case MyCubeTopology.HalfSlopeCorner:
                 case MyCubeTopology.HalfSlopeCornerInverted:
-                    // Occupies [0..+h] x [-h..0] x [0..+h]
-                    EmitCornerPyramid(0f, 0f, 0f);
+                    // Verified from HalfSlopeCornerConstruction_3.mwm: tall corner at (+h, 0, +h)
+                    EmitCornerFromAnchor(
+                        new Vector3(h, -h, h),
+                        new Vector3(0f, -h, h),
+                        new Vector3(h, -h, 0f),
+                        new Vector3(h, 0f, h),
+                        flipWinding: true);
                     return true;
 
                 case MyCubeTopology.Corner2Tip:
@@ -641,7 +660,13 @@ namespace SEToolbox.Core.Kernel
                 case MyCubeTopology.HalfSlopedCornerBase:
                 case MyCubeTopology.HalfCorner:
                 case MyCubeTopology.SquareSlopedCornerTip:
-                    EmitCornerPyramid(0f);
+                    // Verified from SlopedCornerTipConstruction_3.mwm: tall corner at (-h, 0, +h)
+                    EmitCornerFromAnchor(
+                        new Vector3(-h, -h, h),
+                        new Vector3(h, -h, h),
+                        new Vector3(-h, -h, -h),
+                        new Vector3(-h, 0f, h),
+                        flipWinding: false);
                     return true;
 
                 case MyCubeTopology.InvCorner:
