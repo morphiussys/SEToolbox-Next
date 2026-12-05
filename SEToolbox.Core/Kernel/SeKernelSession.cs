@@ -422,13 +422,17 @@ namespace SEToolbox.Core.Kernel
                         continue;
 
                     CachedMwmMesh mwm = null;
-                    if (useMwm && !string.IsNullOrWhiteSpace(def?.Model))
+                    if (useMwm)
                     {
-                        mwm = SeMwmMeshCache.GetOrLoad(def.Model);
-                        if (mwm != null && mode == GridPreviewMode.SmartHybrid && mesh.RenderedTriangles + mwm.TriangleCount > maxTriangles)
+                        var modelPath = ResolveBlockModelPath(def);
+                        if (!string.IsNullOrWhiteSpace(modelPath))
                         {
-                            mesh.UsedFallbackHull = true;
-                            mwm = null;
+                            mwm = SeMwmMeshCache.GetOrLoad(modelPath);
+                            if (mwm != null && mode == GridPreviewMode.SmartHybrid && mesh.RenderedTriangles + mwm.TriangleCount > maxTriangles)
+                            {
+                                mesh.UsedFallbackHull = true;
+                                mwm = null;
+                            }
                         }
                     }
 
@@ -451,10 +455,6 @@ namespace SEToolbox.Core.Kernel
 
                         mesh.RenderedTriangles += mwm.TriangleCount;
                         mesh.RenderedFaces += mwm.TriangleCount;
-                    }
-                    else if (useMwm && def?.CubeDefinition != null && TryEmitArmorTopology(bucket, mesh, def.CubeDefinition.CubeTopology, entry.Orientation, bMin, entry.AbsSize, cellSize, center))
-                    {
-                        // Analytical armor slope/corner/half-block emitted.
                     }
                     else
                     {
@@ -493,212 +493,15 @@ namespace SEToolbox.Core.Kernel
                    def.CubeDefinition.CubeTopology == MyCubeTopology.Box;
         }
 
-        private static bool TryEmitArmorTopology(
-            GridMeshBucket bucket,
-            GridMeshData mesh,
-            MyCubeTopology topology,
-            Matrix rot,
-            Vector3I bMin,
-            Vector3I absSize,
-            float cellSize,
-            Vector3 gridCenter)
+        private static string ResolveBlockModelPath(Sandbox.Definitions.MyCubeBlockDefinition def)
         {
-            float h = cellSize * 0.5f;
-            var blockCenter = new Vector3(
-                (bMin.X + (absSize.X - 1) * 0.5f) * cellSize - gridCenter.X,
-                (bMin.Y + (absSize.Y - 1) * 0.5f) * cellSize - gridCenter.Y,
-                (bMin.Z + (absSize.Z - 1) * 0.5f) * cellSize - gridCenter.Z);
-
-            void AddTri(Vector3 a, Vector3 b, Vector3 c)
-            {
-                int idx = bucket.Positions.Count;
-                var va = Vector3.Transform(a, rot) + blockCenter;
-                var vb = Vector3.Transform(b, rot) + blockCenter;
-                var vc = Vector3.Transform(c, rot) + blockCenter;
-                bucket.Positions.Add(new MeshPoint3(va.X, va.Y, va.Z));
-                bucket.Positions.Add(new MeshPoint3(vb.X, vb.Y, vb.Z));
-                bucket.Positions.Add(new MeshPoint3(vc.X, vc.Y, vc.Z));
-                bucket.TriangleIndices.Add(idx);
-                bucket.TriangleIndices.Add(idx + 1);
-                bucket.TriangleIndices.Add(idx + 2);
-                mesh.RenderedTriangles++;
-                mesh.RenderedFaces++;
-            }
-
-            void AddBoxQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-            {
-                AddTri(a, b, c);
-                AddTri(a, c, d);
-            }
-
-            void EmitSlopePrism(float yFrontTop, float yBackTop, float yBottom, float zBack = float.NaN)
-            {
-                if (float.IsNaN(zBack)) zBack = h;
-                // SE local axes: -Z (Front) is the tall vertical face; +Z (or zBack) is the low/tip edge.
-                var bfl = new Vector3(-h, yBottom, -h);
-                var bfr = new Vector3(h, yBottom, -h);
-                var bbl = new Vector3(-h, yBottom, zBack);
-                var bbr = new Vector3(h, yBottom, zBack);
-                var tfl = new Vector3(-h, yFrontTop, -h);
-                var tfr = new Vector3(h, yFrontTop, -h);
-
-                AddBoxQuad(bfl, bfr, bbr, bbl); // bottom (-Y)
-                if (yFrontTop > yBottom + 0.001f)
-                    AddBoxQuad(bfl, tfl, tfr, bfr); // front (-Z)
-
-                if (yBackTop > yBottom + 0.001f)
-                {
-                    var tbl = new Vector3(-h, yBackTop, zBack);
-                    var tbr = new Vector3(h, yBackTop, zBack);
-                    AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
-                    AddBoxQuad(tfl, tbl, tbr, tfr); // slope/top (+Y, +Z)
-                    AddBoxQuad(bfl, bbl, tbl, tfl); // left (-X)
-                    AddBoxQuad(bfr, tfr, tbr, bbr); // right (+X)
-                }
-                else
-                {
-                    AddBoxQuad(tfl, bbl, bbr, tfr); // slope (+Y, +Z)
-                    AddTri(bfl, bbl, tfl);          // left (-X)
-                    AddTri(bfr, tfr, bbr);          // right (+X)
-                }
-            }
-
-            void EmitCornerFromAnchor(Vector3 c, Vector3 px, Vector3 pz, Vector3 top, bool flipWinding)
-            {
-                if (!flipWinding)
-                {
-                    AddTri(c, pz, px);
-                    AddTri(c, px, top);
-                    AddTri(c, top, pz);
-                    AddTri(top, px, pz);
-                }
-                else
-                {
-                    AddTri(c, px, pz);
-                    AddTri(c, top, px);
-                    AddTri(c, pz, top);
-                    AddTri(top, pz, px);
-                }
-            }
-
-            void EmitCornerPyramid(float topY)
-            {
-                // Verified from FaceTrianglePlate.mwm: tall corner at (+h, topY, -h), right-angle base at (+h, -h, -h)
-                EmitCornerFromAnchor(
-                    new Vector3(h, -h, -h),
-                    new Vector3(-h, -h, -h),
-                    new Vector3(h, -h, h),
-                    new Vector3(h, topY, -h),
-                    flipWinding: false);
-            }
-
-            switch (topology)
-            {
-                case MyCubeTopology.Slope:
-                case MyCubeTopology.RotatedSlope:
-                case MyCubeTopology.RoundedSlope:
-                case MyCubeTopology.RoundSlope:
-                    EmitSlopePrism(h, -h, -h);
-                    return true;
-
-                case MyCubeTopology.Slope2Base:
-                case MyCubeTopology.SlopeTransition:
-                case MyCubeTopology.SlopeTransitionBase:
-                case MyCubeTopology.SlopeTransitionBaseMirrored:
-                case MyCubeTopology.SlopeTransitionMirrored:
-                    EmitSlopePrism(h, 0f, -h);
-                    return true;
-
-                case MyCubeTopology.Slope2Tip:
-                case MyCubeTopology.SlopeTransitionTip:
-                case MyCubeTopology.SlopeTransitionTipMirrored:
-                    EmitSlopePrism(0f, -h, -h);
-                    return true;
-
-                case MyCubeTopology.HalfSlopeBox:
-                    // LargeHalfSlopeArmorBlock occupies Z in [-h, 0], Y in [-h, 0]
-                    EmitSlopePrism(0f, -h, -h, 0f);
-                    return true;
-
-                case MyCubeTopology.HalfSlopeInverted:
-                    EmitSlopePrism(h, 0f, 0f, 0f);
-                    return true;
-
-                case MyCubeTopology.HalfBox:
-                    // Verified from SquarePlateSlabConstruction_3.mwm: X,Y in [-h, +h], Z in [-h, 0]
-                    EmitSlopePrism(h, h, -h, 0f);
-                    return true;
-
-                case MyCubeTopology.Corner:
-                case MyCubeTopology.RoundCorner:
-                case MyCubeTopology.RotatedCorner:
-                case MyCubeTopology.CornerSquare:
-                    EmitCornerPyramid(h);
-                    return true;
-
-                case MyCubeTopology.Corner2Base:
-                case MyCubeTopology.SlopedCorner:
-                case MyCubeTopology.SlopedCornerBase:
-                case MyCubeTopology.RaisedSlopedCorner:
-                case MyCubeTopology.SquareSlopedCornerBase:
-                    EmitCornerPyramid(h * 0.5f);
-                    return true;
-
-                case MyCubeTopology.HalfSlopeCorner:
-                case MyCubeTopology.HalfSlopeCornerInverted:
-                    // Verified from HalfSlopeCornerConstruction_3.mwm: tall corner at (+h, 0, +h)
-                    EmitCornerFromAnchor(
-                        new Vector3(h, -h, h),
-                        new Vector3(0f, -h, h),
-                        new Vector3(h, -h, 0f),
-                        new Vector3(h, 0f, h),
-                        flipWinding: true);
-                    return true;
-
-                case MyCubeTopology.Corner2Tip:
-                case MyCubeTopology.SlopedCornerTip:
-                case MyCubeTopology.HalfSlopedCorner:
-                case MyCubeTopology.HalfSlopedCornerBase:
-                case MyCubeTopology.HalfCorner:
-                case MyCubeTopology.SquareSlopedCornerTip:
-                    // Verified from SlopedCornerTipConstruction_3.mwm: tall corner at (-h, 0, +h)
-                    EmitCornerFromAnchor(
-                        new Vector3(-h, -h, h),
-                        new Vector3(h, -h, h),
-                        new Vector3(-h, -h, -h),
-                        new Vector3(-h, 0f, h),
-                        flipWinding: false);
-                    return true;
-
-                case MyCubeTopology.InvCorner:
-                case MyCubeTopology.RoundInvCorner:
-                case MyCubeTopology.InvCorner2Base:
-                case MyCubeTopology.InvCorner2Tip:
-                case MyCubeTopology.CornerSquareInverted:
-                case MyCubeTopology.SquareSlopedCornerTipInv:
-                {
-                    // Complement of Corner (FaceTrianglePlate.mwm): cube with (+h, -h, -h) chamfered to (+h, +h, -h), (-h, -h, -h), (+h, -h, +h)
-                    var bfl = new Vector3(-h, -h, -h);
-                    var bbl = new Vector3(-h, -h, h);
-                    var bbr = new Vector3(h, -h, h);
-                    var tfl = new Vector3(-h, h, -h);
-                    var tfr = new Vector3(h, h, -h);
-                    var tbl = new Vector3(-h, h, h);
-                    var tbr = new Vector3(h, h, h);
-
-                    AddBoxQuad(tfl, tbl, tbr, tfr); // top (+Y)
-                    AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
-                    AddBoxQuad(bfl, bbl, tbl, tfl); // left (-X)
-                    AddTri(bfl, bbr, bbl);          // bottom (-Y)
-                    AddTri(bfl, tfl, tfr);          // front (-Z)
-                    AddTri(tfr, tbr, bbr);          // right (+X)
-                    AddTri(bfl, tfr, bbr);          // chamfer face
-                    return true;
-                }
-
-                default:
-                    return false;
-            }
+            if (def == null)
+                return null;
+            if (!string.IsNullOrWhiteSpace(def.Model))
+                return def.Model;
+            if (def.BuildProgressModels != null && def.BuildProgressModels.Length > 0)
+                return def.BuildProgressModels[def.BuildProgressModels.Length - 1]?.File;
+            return null;
         }
 
         private static bool IsCompletelyEnclosed(HashSet<Vector3I> occupied, Vector3I bMin, Vector3I absSize)
