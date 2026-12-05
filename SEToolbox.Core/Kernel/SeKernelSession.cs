@@ -487,10 +487,10 @@ namespace SEToolbox.Core.Kernel
 
         private static bool IsFullArmorCube(Sandbox.Definitions.MyCubeBlockDefinition def)
         {
-            if (def == null || def.Size != Vector3I.One)
-                return false;
-            var subtype = def.Id.SubtypeName;
-            return !string.IsNullOrEmpty(subtype) && subtype.EndsWith("ArmorBlock", StringComparison.OrdinalIgnoreCase);
+            return def != null &&
+                   def.Size == Vector3I.One &&
+                   def.CubeDefinition != null &&
+                   def.CubeDefinition.CubeTopology == MyCubeTopology.Box;
         }
 
         private static bool TryEmitArmorTopology(
@@ -531,58 +531,145 @@ namespace SEToolbox.Core.Kernel
                 AddTri(a, c, d);
             }
 
-            if (topology == MyCubeTopology.Slope)
+            void EmitSlopePrism(float yFrontTop, float yBackTop, float yBottom)
             {
-                // Wedge: bottom (-Y), back (+Z), slope from (-Y,-Z) up to (+Y,+Z) (CCW outward)
-                var bfl = new Vector3(-h, -h, -h);
-                var bfr = new Vector3(h, -h, -h);
-                var bbl = new Vector3(-h, -h, h);
-                var bbr = new Vector3(h, -h, h);
-                var tbl = new Vector3(-h, h, h);
-                var tbr = new Vector3(h, h, h);
+                var bfl = new Vector3(-h, yBottom, -h);
+                var bfr = new Vector3(h, yBottom, -h);
+                var bbl = new Vector3(-h, yBottom, h);
+                var bbr = new Vector3(h, yBottom, h);
+                var tbl = new Vector3(-h, yBackTop, h);
+                var tbr = new Vector3(h, yBackTop, h);
 
                 AddBoxQuad(bfl, bfr, bbr, bbl); // bottom (-Y)
                 AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
-                AddBoxQuad(bfl, tbl, tbr, bfr); // slope (+Y, -Z)
-                AddTri(bfl, bbl, tbl);          // left (-X)
-                AddTri(bfr, tbr, bbr);          // right (+X)
-                return true;
+
+                if (yFrontTop > yBottom + 0.001f)
+                {
+                    var tfl = new Vector3(-h, yFrontTop, -h);
+                    var tfr = new Vector3(h, yFrontTop, -h);
+                    AddBoxQuad(bfl, tfl, tfr, bfr); // front (-Z)
+                    AddBoxQuad(tfl, tbl, tbr, tfr); // slope/top (+Y, -Z)
+                    AddBoxQuad(bfl, bbl, tbl, tfl); // left (-X)
+                    AddBoxQuad(bfr, tfr, tbr, bbr); // right (+X)
+                }
+                else
+                {
+                    AddBoxQuad(bfl, tbl, tbr, bfr); // slope (+Y, -Z)
+                    AddTri(bfl, bbl, tbl);          // left (-X)
+                    AddTri(bfr, tbr, bbr);          // right (+X)
+                }
             }
 
-            if (topology == MyCubeTopology.HalfBox)
+            void EmitCornerPyramid(float topY, bool mirrorX = false)
             {
-                var bfl = new Vector3(-h, -h, -h);
-                var bfr = new Vector3(h, -h, -h);
-                var bbl = new Vector3(-h, -h, h);
-                var bbr = new Vector3(h, -h, h);
-                var tfl = new Vector3(-h, 0, -h);
-                var tfr = new Vector3(h, 0, -h);
-                var tbl = new Vector3(-h, 0, h);
-                var tbr = new Vector3(h, 0, h);
-
-                AddBoxQuad(bfl, bfr, bbr, bbl); // bottom (-Y)
-                AddBoxQuad(tfl, tbl, tbr, tfr); // top (+Y)
-                AddBoxQuad(bfl, tfl, tfr, bfr); // front (-Z)
-                AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
-                AddBoxQuad(bfl, bbl, tbl, tfl); // left (-X)
-                AddBoxQuad(bfr, tfr, tbr, bbr); // right (+X)
-                return true;
+                float sx = mirrorX ? -h : h;
+                var bfl = new Vector3(-sx, -h, -h);
+                var bfr = new Vector3(sx, -h, -h);
+                var bbr = new Vector3(sx, -h, h);
+                var tbr = new Vector3(sx, topY, h);
+                if (!mirrorX)
+                {
+                    AddTri(bfl, bfr, bbr); // bottom
+                    AddTri(bfl, tbr, bfr); // front-slope
+                    AddTri(bfr, tbr, bbr); // right
+                    AddTri(bfl, bbr, tbr); // diagonal-left
+                }
+                else
+                {
+                    AddTri(bfl, bbr, bfr);
+                    AddTri(bfl, bfr, tbr);
+                    AddTri(bfr, bbr, tbr);
+                    AddTri(bfl, tbr, bbr);
+                }
             }
 
-            if (topology == MyCubeTopology.Corner)
+            switch (topology)
             {
-                var bfl = new Vector3(-h, -h, -h);
-                var bfr = new Vector3(h, -h, -h);
-                var bbr = new Vector3(h, -h, h);
-                var tbr = new Vector3(h, h, h);
-                AddTri(bfl, bfr, bbr); // bottom (-Y)
-                AddTri(bfl, tbr, bfr); // front-slope (+Y, -Z)
-                AddTri(bfr, tbr, bbr); // right (+X)
-                AddTri(bfl, bbr, tbr); // diagonal-left (-X, +Z)
-                return true;
-            }
+                case MyCubeTopology.Slope:
+                case MyCubeTopology.RotatedSlope:
+                case MyCubeTopology.RoundedSlope:
+                case MyCubeTopology.RoundSlope:
+                    EmitSlopePrism(-h, h, -h);
+                    return true;
 
-            return false;
+                case MyCubeTopology.Slope2Base:
+                case MyCubeTopology.SlopeTransition:
+                case MyCubeTopology.SlopeTransitionBase:
+                case MyCubeTopology.SlopeTransitionBaseMirrored:
+                case MyCubeTopology.SlopeTransitionMirrored:
+                    EmitSlopePrism(0f, h, -h);
+                    return true;
+
+                case MyCubeTopology.Slope2Tip:
+                case MyCubeTopology.HalfSlopeBox:
+                case MyCubeTopology.SlopeTransitionTip:
+                case MyCubeTopology.SlopeTransitionTipMirrored:
+                    EmitSlopePrism(-h, 0f, -h);
+                    return true;
+
+                case MyCubeTopology.HalfSlopeInverted:
+                    EmitSlopePrism(0f, h, 0f);
+                    return true;
+
+                case MyCubeTopology.HalfBox:
+                    EmitSlopePrism(0f, 0f, -h);
+                    return true;
+
+                case MyCubeTopology.Corner:
+                case MyCubeTopology.RoundCorner:
+                case MyCubeTopology.RotatedCorner:
+                case MyCubeTopology.CornerSquare:
+                    EmitCornerPyramid(h);
+                    return true;
+
+                case MyCubeTopology.Corner2Base:
+                case MyCubeTopology.SlopedCorner:
+                case MyCubeTopology.SlopedCornerBase:
+                case MyCubeTopology.RaisedSlopedCorner:
+                case MyCubeTopology.SquareSlopedCornerBase:
+                    EmitCornerPyramid(h * 0.5f);
+                    return true;
+
+                case MyCubeTopology.Corner2Tip:
+                case MyCubeTopology.SlopedCornerTip:
+                case MyCubeTopology.HalfSlopeCorner:
+                case MyCubeTopology.HalfSlopeCornerInverted:
+                case MyCubeTopology.HalfSlopedCorner:
+                case MyCubeTopology.HalfSlopedCornerBase:
+                case MyCubeTopology.HalfCorner:
+                case MyCubeTopology.SquareSlopedCornerTip:
+                    EmitCornerPyramid(0f);
+                    return true;
+
+                case MyCubeTopology.InvCorner:
+                case MyCubeTopology.RoundInvCorner:
+                case MyCubeTopology.InvCorner2Base:
+                case MyCubeTopology.InvCorner2Tip:
+                case MyCubeTopology.CornerSquareInverted:
+                case MyCubeTopology.SquareSlopedCornerTipInv:
+                {
+                    // Full cube with front-left-top corner (-h, +h, -h) chamfered to (0..h)
+                    var bfl = new Vector3(-h, -h, -h);
+                    var bfr = new Vector3(h, -h, -h);
+                    var bbl = new Vector3(-h, -h, h);
+                    var bbr = new Vector3(h, -h, h);
+                    var tfr = new Vector3(h, h, -h);
+                    var tbl = new Vector3(-h, h, h);
+                    var tbr = new Vector3(h, h, h);
+
+                    AddBoxQuad(bfl, bfr, bbr, bbl); // bottom (-Y)
+                    AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
+                    AddBoxQuad(bfr, tfr, tbr, bbr); // right (+X)
+                    AddTri(bfl, tfr, bfr);          // front tri
+                    AddTri(bfl, bbl, tbl);          // left tri
+                    AddTri(tbl, tbr, tfr);          // top tri
+                    AddTri(bfl, tbl, tfr);          // chamfer face
+                    return true;
+                }
+
+                default:
+                    return false;
+            }
         }
 
         private static bool IsCompletelyEnclosed(HashSet<Vector3I> occupied, Vector3I bMin, Vector3I absSize)
