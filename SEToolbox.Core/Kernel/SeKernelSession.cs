@@ -485,6 +485,171 @@ namespace SEToolbox.Core.Kernel
             }, ct);
         }
 
+        public Task<GridMeshData> BuildPlanetMeshDataAsync(long entityId, CancellationToken ct = default)
+        {
+            return Task.Run(() =>
+            {
+                var planet = FindEntity(entityId) as MyObjectBuilder_Planet;
+                if (planet == null)
+                    return new GridMeshData();
+
+                const int steps = 28;
+                const float displayRadius = 55f;
+                const float heightScale = 0.10f;
+
+                var palette = GetPlanetPalette(planet.PlanetGenerator);
+                var buckets = new GridMeshBucket[palette.Length];
+                for (int i = 0; i < palette.Length; i++)
+                    buckets[i] = new GridMeshBucket { R = palette[i].R, G = palette[i].G, B = palette[i].B };
+
+                var mesh = new GridMeshData
+                {
+                    BoundsX = displayRadius * 2.1,
+                    BoundsY = displayRadius * 2.1,
+                    BoundsZ = displayRadius * 2.1
+                };
+
+                var faces = new (string Name, Vector3 Normal, Vector3 AxisU, Vector3 AxisV)[]
+                {
+                    ("front", Vector3.Forward,  Vector3.Right,    Vector3.Up),
+                    ("back",  Vector3.Backward, Vector3.Left,     Vector3.Up),
+                    ("left",  Vector3.Left,     Vector3.Forward,  Vector3.Up),
+                    ("right", Vector3.Right,    Vector3.Backward, Vector3.Up),
+                    ("up",    Vector3.Up,       Vector3.Right,    Vector3.Forward),
+                    ("down",  Vector3.Down,     Vector3.Right,    Vector3.Backward)
+                };
+
+                string genDir = null;
+                if (!string.IsNullOrWhiteSpace(planet.PlanetGenerator) && !string.IsNullOrWhiteSpace(SeKernelHost.ContentPath))
+                {
+                    var root = Path.GetFullPath(Path.Combine(SeKernelHost.ContentPath, "Data", "PlanetDataFiles"));
+                    var candidate = Path.GetFullPath(Path.Combine(root, planet.PlanetGenerator));
+                    if (candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase) && Directory.Exists(candidate))
+                        genDir = candidate;
+                }
+
+                var gridVerts = new Vector3[steps + 1, steps + 1];
+                var gridHeights = new float[steps + 1, steps + 1];
+
+                foreach (var face in faces)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    System.Drawing.Bitmap bmp = null;
+                    try
+                    {
+                        if (genDir != null)
+                        {
+                            var pngPath = Path.Combine(genDir, face.Name + ".png");
+                            if (File.Exists(pngPath))
+                                bmp = new System.Drawing.Bitmap(pngPath);
+                        }
+
+                        int bw = bmp?.Width ?? 0;
+                        int bh = bmp?.Height ?? 0;
+
+                        for (int iv = 0; iv <= steps; iv++)
+                        {
+                            float vFrac = (float)iv / steps;
+                            float vCoord = vFrac * 2f - 1f;
+                            for (int iu = 0; iu <= steps; iu++)
+                            {
+                                float uFrac = (float)iu / steps;
+                                float uCoord = uFrac * 2f - 1f;
+
+                                Vector3 dir = Vector3.Normalize(face.Normal + face.AxisU * uCoord + face.AxisV * vCoord);
+                                float hVal = 0.5f;
+                                if (bmp != null && bw > 1 && bh > 1)
+                                {
+                                    int px = Math.Min(bw - 1, Math.Max(0, (int)(uFrac * (bw - 1))));
+                                    int py = Math.Min(bh - 1, Math.Max(0, (int)((1f - vFrac) * (bh - 1))));
+                                    hVal = bmp.GetPixel(px, py).R / 255f;
+                                }
+                                else
+                                {
+                                    // Smooth procedural fallback variation for custom/modded planets
+                                    hVal = 0.5f + 0.25f * (float)(Math.Sin(dir.X * 5.0) * Math.Cos(dir.Y * 5.0) * Math.Sin(dir.Z * 5.0));
+                                }
+
+                                gridHeights[iu, iv] = hVal;
+                                gridVerts[iu, iv] = dir * (displayRadius * (1f + heightScale * (hVal - 0.5f)));
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        bmp?.Dispose();
+                    }
+
+                    bool outward = Vector3.Dot(Vector3.Cross(face.AxisU, face.AxisV), face.Normal) > 0f;
+                    for (int iv = 0; iv < steps; iv++)
+                    {
+                        for (int iu = 0; iu < steps; iu++)
+                        {
+                            float avgH = (gridHeights[iu, iv] + gridHeights[iu + 1, iv] + gridHeights[iu + 1, iv + 1] + gridHeights[iu, iv + 1]) * 0.25f;
+                            int band = Math.Min(buckets.Length - 1, Math.Max(0, (int)(avgH * buckets.Length)));
+                            var bucket = buckets[band];
+
+                            var v00 = gridVerts[iu, iv];
+                            var v10 = gridVerts[iu + 1, iv];
+                            var v11 = gridVerts[iu + 1, iv + 1];
+                            var v01 = gridVerts[iu, iv + 1];
+
+                            int idx = bucket.Positions.Count;
+                            bucket.Positions.Add(new MeshPoint3(v00.X, v00.Y, v00.Z));
+                            bucket.Positions.Add(new MeshPoint3(v10.X, v10.Y, v10.Z));
+                            bucket.Positions.Add(new MeshPoint3(v11.X, v11.Y, v11.Z));
+                            bucket.Positions.Add(new MeshPoint3(v01.X, v01.Y, v01.Z));
+
+                            // Guarantee CCW outward winding on all 6 cube-sphere faces
+                            if (outward)
+                            {
+                                bucket.TriangleIndices.Add(idx);
+                                bucket.TriangleIndices.Add(idx + 1);
+                                bucket.TriangleIndices.Add(idx + 2);
+                                bucket.TriangleIndices.Add(idx);
+                                bucket.TriangleIndices.Add(idx + 2);
+                                bucket.TriangleIndices.Add(idx + 3);
+                            }
+                            else
+                            {
+                                bucket.TriangleIndices.Add(idx);
+                                bucket.TriangleIndices.Add(idx + 2);
+                                bucket.TriangleIndices.Add(idx + 1);
+                                bucket.TriangleIndices.Add(idx);
+                                bucket.TriangleIndices.Add(idx + 3);
+                                bucket.TriangleIndices.Add(idx + 2);
+                            }
+
+                            mesh.RenderedTriangles += 2;
+                            mesh.RenderedFaces += 2;
+                        }
+                    }
+                }
+
+                mesh.Buckets.AddRange(buckets.Where(b => b.TriangleIndices.Count > 0));
+                return mesh;
+            }, ct);
+        }
+
+        private static (byte R, byte G, byte B)[] GetPlanetPalette(string generator)
+        {
+            var g = generator ?? string.Empty;
+            if (g.IndexOf("Mars", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (112, 45, 28), (146, 62, 36), (176, 86, 48), (196, 118, 72), (218, 165, 128), (235, 224, 214) };
+            if (g.IndexOf("Pertam", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (118, 86, 56), (156, 118, 74), (194, 152, 98), (214, 178, 120), (172, 146, 112), (222, 204, 174) };
+            if (g.IndexOf("Alien", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (42, 72, 88), (64, 108, 92), (108, 74, 118), (146, 98, 134), (182, 138, 112), (218, 206, 222) };
+            if (g.IndexOf("Triton", StringComparison.OrdinalIgnoreCase) >= 0 || g.IndexOf("Europa", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (72, 104, 138), (112, 148, 182), (158, 188, 212), (196, 216, 232), (224, 236, 245), (242, 248, 252) };
+            if (g.IndexOf("Titan", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (92, 102, 78), (132, 138, 96), (168, 158, 108), (194, 174, 122), (210, 194, 156), (228, 220, 198) };
+            if (g.IndexOf("Moon", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (82, 86, 92), (108, 112, 118), (136, 140, 146), (164, 168, 174), (192, 196, 200), (218, 220, 224) };
+            // EarthLike / default
+            return new (byte, byte, byte)[] { (34, 86, 148), (62, 122, 92), (88, 142, 76), (132, 126, 96), (162, 156, 146), (236, 240, 245) };
+        }
+
         private static bool IsFullArmorCube(Sandbox.Definitions.MyCubeBlockDefinition def)
         {
             return def != null &&

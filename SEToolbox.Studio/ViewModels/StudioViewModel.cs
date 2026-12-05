@@ -488,9 +488,32 @@ namespace SEToolbox.Studio.ViewModels
                 CurrentInspection = null;
                 _allCubes = new List<CubeSummary>();
                 ApplyCubeFilter();
-                PreviewModel = null;
-                PreviewWireframe = null;
-                PreviewSummary = string.Empty;
+                if (entity?.Kind == EntityKind.Planet)
+                {
+                    try
+                    {
+                        var pMesh = await _session.BuildPlanetMeshDataAsync(entity.EntityId, ct);
+                        var pModel = await Task.Run(() => BuildFrozenWpfModel(pMesh), ct);
+                        if (!ct.IsCancellationRequested)
+                        {
+                            PreviewModel = pModel;
+                            PreviewWireframe = null;
+                            PreviewSummary = $"Planet: {SelectedDetail?.PlanetGenerator ?? entity.DisplayName} | Radius: {(SelectedDetail?.PlanetRadius ?? 0f) / 1000f:0.0} km | Triangles: {pMesh.RenderedTriangles:#,##0}";
+                        }
+                    }
+                    catch (OperationCanceledException) { }
+                    catch
+                    {
+                        PreviewModel = null;
+                        PreviewSummary = string.Empty;
+                    }
+                }
+                else
+                {
+                    PreviewModel = null;
+                    PreviewWireframe = null;
+                    PreviewSummary = string.Empty;
+                }
                 return;
             }
 

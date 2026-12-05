@@ -44,12 +44,12 @@
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
                     <Border Width="1" Height="22" Background="#2C3340" Margin="2,0,10,0" />
-                    <ui:Button Content="Repair" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
+                    <ui:Button Icon="{ui:SymbolIcon Wrench24}" ToolTip="Repair Selected Grid(s)" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
                                Visibility="{Binding HasAnyGridSelected, Converter={StaticResource BoolToVis}}" />
-                    <ui:Button Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
+                    <ui:Button Icon="{ui:SymbolIcon Stop24}" ToolTip="Stop Selected Grid(s)" Command="{Binding StopGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
                                Visibility="{Binding HasAnyGridSelected, Converter={StaticResource BoolToVis}}" />
-                    <ui:Button Content="Copy GPS" Icon="{ui:SymbolIcon Location24}" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,2,6,2" />
-                    <ui:Button Content="Delete" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" Margin="0,2,0,2" />
+                    <ui:Button Icon="{ui:SymbolIcon Location24}" ToolTip="Copy GPS Coordinate" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,2,6,2" />
+                    <ui:Button Icon="{ui:SymbolIcon Delete24}" ToolTip="Delete Selected Entity(s)" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" Margin="0,2,0,2" />
                 </StackPanel>
             </WrapPanel>
         </Border>
