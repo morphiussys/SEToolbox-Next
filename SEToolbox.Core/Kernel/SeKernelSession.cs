@@ -625,7 +625,8 @@ namespace SEToolbox.Core.Kernel
                     return true;
 
                 case MyCubeTopology.HalfBox:
-                    EmitSlopePrism(0f, 0f, -h);
+                    // Verified from SquarePlateSlabConstruction_3.mwm: X,Y in [-h, +h], Z in [-h, 0]
+                    EmitSlopePrism(h, h, -h, 0f);
                     return true;
 
                 case MyCubeTopology.Corner:
