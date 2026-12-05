@@ -497,7 +497,7 @@ namespace SEToolbox.Studio.ViewModels
             try
             {
                 var inspectTask = _session.InspectGridAsync(entity.EntityId, ct);
-                var meshTask = _session.BuildGridMeshDataAsync(entity.EntityId, PreviewMode, 250000, ct);
+                var meshTask = _session.BuildGridMeshDataAsync(entity.EntityId, PreviewMode, 600000, ct);
                 var constTask = _session.GetGridConstructionAsync(entity.EntityId, ct);
                 await Task.WhenAll(inspectTask, meshTask, constTask);
                 if (ct.IsCancellationRequested) return;
@@ -545,7 +545,7 @@ namespace SEToolbox.Studio.ViewModels
             if (SelectedEntity == null || !IsGridKind(SelectedEntity)) return;
             try
             {
-                var meshData = await _session.BuildGridMeshDataAsync(SelectedEntity.EntityId, PreviewMode, 250000);
+                var meshData = await _session.BuildGridMeshDataAsync(SelectedEntity.EntityId, PreviewMode, 600000);
                 var modelGroup = await Task.Run(() => BuildFrozenWpfModel(meshData));
                 PreviewModel = modelGroup;
                 PreviewSummary = FormatPreviewSummary(meshData);

@@ -583,13 +583,13 @@ namespace SEToolbox.Core.Kernel
 
             void EmitCornerPyramid(float topY)
             {
-                // Standard Corner / Corner2Base: tall corner at (-h, topY, -h)
+                // Verified from FaceTrianglePlate.mwm: tall corner at (+h, topY, -h), right-angle base at (+h, -h, -h)
                 EmitCornerFromAnchor(
-                    new Vector3(-h, -h, -h),
                     new Vector3(h, -h, -h),
-                    new Vector3(-h, -h, h),
-                    new Vector3(-h, topY, -h),
-                    flipWinding: true);
+                    new Vector3(-h, -h, -h),
+                    new Vector3(h, -h, h),
+                    new Vector3(h, topY, -h),
+                    flipWinding: false);
             }
 
             switch (topology)
@@ -677,22 +677,22 @@ namespace SEToolbox.Core.Kernel
                 case MyCubeTopology.CornerSquareInverted:
                 case MyCubeTopology.SquareSlopedCornerTipInv:
                 {
-                    // Full cube with front-left-top corner (-h, +h, -h) chamfered to (0..h)
+                    // Complement of Corner (FaceTrianglePlate.mwm): cube with (+h, -h, -h) chamfered to (+h, +h, -h), (-h, -h, -h), (+h, -h, +h)
                     var bfl = new Vector3(-h, -h, -h);
-                    var bfr = new Vector3(h, -h, -h);
                     var bbl = new Vector3(-h, -h, h);
                     var bbr = new Vector3(h, -h, h);
+                    var tfl = new Vector3(-h, h, -h);
                     var tfr = new Vector3(h, h, -h);
                     var tbl = new Vector3(-h, h, h);
                     var tbr = new Vector3(h, h, h);
 
-                    AddBoxQuad(bfl, bfr, bbr, bbl); // bottom (-Y)
+                    AddBoxQuad(tfl, tbl, tbr, tfr); // top (+Y)
                     AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
-                    AddBoxQuad(bfr, tfr, tbr, bbr); // right (+X)
-                    AddTri(bfl, tfr, bfr);          // front tri
-                    AddTri(bfl, bbl, tbl);          // left tri
-                    AddTri(tbl, tbr, tfr);          // top tri
-                    AddTri(bfl, tbl, tfr);          // chamfer face
+                    AddBoxQuad(bfl, bbl, tbl, tfl); // left (-X)
+                    AddTri(bfl, bbr, bbl);          // bottom (-Y)
+                    AddTri(bfl, tfl, tfr);          // front (-Z)
+                    AddTri(tfr, tbr, bbr);          // right (+X)
+                    AddTri(bfl, tfr, bbr);          // chamfer face
                     return true;
                 }
 

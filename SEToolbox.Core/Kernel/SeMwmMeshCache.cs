@@ -75,8 +75,8 @@ namespace SEToolbox.Core.Kernel
                     if (tags.TryGetValue(MyImporterConstants.TAG_LODS, out var rawLods) &&
                         rawLods is MyLODDescriptor[] lods && lods.Length > 0)
                     {
-                        // Prefer a mid/coarser LOD if present on disk for fast preview; fallback to LOD[0].
-                        for (int i = Math.Min(lods.Length - 1, 1); i >= 0; i--)
+                        // Prefer the coarsest LOD present on disk for fast preview; fallback toward LOD[0].
+                        for (int i = lods.Length - 1; i >= 0; i--)
                         {
                             var lodModel = lods[i]?.Model;
                             if (!string.IsNullOrWhiteSpace(lodModel))
