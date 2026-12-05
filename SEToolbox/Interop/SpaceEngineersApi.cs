@@ -80,6 +80,18 @@
                 }
                 catch (InvalidCastException ex)
                 {
+                    if (File.Exists(filename))
+                        return TryReadSpaceEngineersFileXml(filename, out outObject, out isCompressed, out errorInformation, snapshot);
+
+                    outObject = null;
+                    errorInformation = string.Format(Res.ErrorLoadFileError, filename, ex.AllMessages());
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    if (File.Exists(filename))
+                        return TryReadSpaceEngineersFileXml(filename, out outObject, out isCompressed, out errorInformation, snapshot);
+
                     outObject = null;
                     errorInformation = string.Format(Res.ErrorLoadFileError, filename, ex.AllMessages());
                     return false;
@@ -305,6 +317,9 @@
 
         public static MyCubeBlockDefinition GetCubeDefinition(MyObjectBuilderType typeId, MyCubeSize cubeSize, string subtypeName)
         {
+            if (MyDefinitionManager.Static == null)
+                return null;
+
             var def = MyDefinitionManager.Static.GetCubeBlockDefinition(new MyDefinitionId(typeId, subtypeName));
             return def != null && def.CubeSize == cubeSize ? def : null;
 

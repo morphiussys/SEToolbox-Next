@@ -1,0 +1,161 @@
+<ui:FluentWindow x:Class="SEToolbox.Studio.DiagnosticsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:local="clr-namespace:SEToolbox.Studio"
+        Title="World Diagnostics &amp; Cleanup"
+        Width="920" Height="640"
+        WindowStartupLocation="CenterOwner"
+        ExtendsContentIntoTitleBar="True"
+        WindowBackdropType="None"
+        Background="#11141B">
+    <ui:FluentWindow.Resources>
+        <local:DdsIconConverter x:Key="DdsConverter" />
+    </ui:FluentWindow.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="World Diagnostics &amp; Cleanup" Height="36" Background="#11141B" />
+
+        <!-- Top World Utilities Bar -->
+        <Border Grid.Row="1" Background="#151922" BorderBrush="#2C3340" BorderThickness="0,1,0,1" Padding="12,8">
+            <Grid>
+                <TextBlock x:Name="WorldHeaderText" Text="World Diagnostics" Foreground="#F59E0B" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <ui:Button Content="Open World Folder" Icon="{ui:SymbolIcon FolderOpen24}" Click="OpenFolder_Click" Appearance="Secondary" Margin="0,0,8,0" />
+                    <ui:Button Content="View Raw Sandbox.sbc" Icon="{ui:SymbolIcon Document24}" Click="ViewRawSandbox_Click" Appearance="Secondary" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <TabControl Grid.Row="2" Margin="10" Background="Transparent" BorderThickness="0">
+            <!-- Tab 1: Trash Cleaner -->
+            <TabItem Header="Trash Cleaner">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="#12151C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Min Blocks:" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ui:TextBox x:Name="MinBlocksBox" Text="15" Width="65" Margin="0,0,14,0" />
+                            <TextBlock Text="Min Player Dist (km):" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ui:TextBox x:Name="DistKmBox" Text="" PlaceholderText="Any" Width="75" Margin="0,0,14,0" />
+                            <CheckBox x:Name="RequirePowerChk" Content="Unpowered / No Beacon" IsChecked="True" Foreground="#E8EDF5" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <CheckBox x:Name="IncludeFloatingChk" Content="Floating Objects" IsChecked="True" Foreground="#E8EDF5" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <ui:Button Content="Scan Trash" Icon="{ui:SymbolIcon Search24}" Click="ScanTrash_Click" Appearance="Primary" />
+                        </WrapPanel>
+                    </Border>
+
+                    <ListView x:Name="TrashList" Grid.Row="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Clean" Width="55">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" HorizontalAlignment="Center" />
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Kind" Width="110" DisplayMemberBinding="{Binding Kind}" />
+                                <GridViewColumn Header="Name" Width="250" DisplayMemberBinding="{Binding Name}" />
+                                <GridViewColumn Header="Blocks" Width="80" DisplayMemberBinding="{Binding BlockCount}" />
+                                <GridViewColumn Header="Reason" Width="320" DisplayMemberBinding="{Binding Reason}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <ui:Button Content="Delete Selected Trash" Icon="{ui:SymbolIcon Delete24}" Click="ApplyTrash_Click" Appearance="Primary" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 2: Mod & DLC Audit -->
+            <TabItem Header="Mod &amp; DLC Audit">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="#12151C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                        <Grid>
+                            <TextBlock x:Name="AuditSummaryText" Text="Click Scan Dependencies to audit DLC, Mod, and Missing blocks." Foreground="#9CA3AF" VerticalAlignment="Center" />
+                            <ui:Button Content="Scan Dependencies" Icon="{ui:SymbolIcon ShieldCheckmark24}" Click="ScanDeps_Click" Appearance="Primary" HorizontalAlignment="Right" />
+                        </Grid>
+                    </Border>
+
+                    <ListView x:Name="DepsList" Grid.Row="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Category" Width="100" DisplayMemberBinding="{Binding Category}" />
+                                <GridViewColumn Header="Name" Width="260" DisplayMemberBinding="{Binding Name}" />
+                                <GridViewColumn Header="SubtypeId" Width="260" DisplayMemberBinding="{Binding SubtypeId}" />
+                                <GridViewColumn Header="Blocks" Width="90" DisplayMemberBinding="{Binding BlockCount}" />
+                                <GridViewColumn Header="Grids" Width="90" DisplayMemberBinding="{Binding GridCount}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <ui:Button Content="Downgrade DLC Skins/Armor" Click="DowngradeDlc_Click" Appearance="Secondary" Margin="0,0,8,0" />
+                        <ui:Button Content="Strip Missing Blocks" Icon="{ui:SymbolIcon Delete24}" Click="StripMissing_Click" Appearance="Primary" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 3: Resource & Component Report -->
+            <TabItem Header="Resource &amp; Component Report">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="#12151C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                        <Grid>
+                            <TextBlock x:Name="ReportSummaryText" Text="Click Generate Report to compute world totals and block breakdown." Foreground="#E8EDF5" VerticalAlignment="Center" />
+                            <ui:Button Content="Generate Report" Icon="{ui:SymbolIcon DataHistogram24}" Click="GenerateReport_Click" Appearance="Primary" HorizontalAlignment="Right" />
+                        </Grid>
+                    </Border>
+
+                    <ListView x:Name="ReportList" Grid.Row="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Icon" Width="36">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Image Width="20" Height="20" Source="{Binding IconPath, Converter={StaticResource DdsConverter}}" SnapsToDevicePixels="True" />
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Block" Width="280" DisplayMemberBinding="{Binding FriendlyName}" />
+                                <GridViewColumn Header="Count" Width="90" DisplayMemberBinding="{Binding Count, StringFormat='{}{0:#,##0}'}" />
+                                <GridViewColumn Header="Est. Time" Width="95" DisplayMemberBinding="{Binding FormattedBuildTime}" />
+                                <GridViewColumn Header="Total PCU" Width="110" DisplayMemberBinding="{Binding TotalPcu, StringFormat='{}{0:#,##0}'}" />
+                                <GridViewColumn Header="Total Mass (kg)" Width="130" DisplayMemberBinding="{Binding TotalMassKg, StringFormat='{}{0:#,##0.0}'}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="3" Background="#151922" BorderBrush="#2C3340" BorderThickness="0,1,0,0" Padding="12,8">
+            <Grid>
+                <TextBlock x:Name="StatusText" Text="Ready" Foreground="#9CA3AF" VerticalAlignment="Center" />
+                <ui:Button Content="Close" Appearance="Secondary" HorizontalAlignment="Right" Click="Close_Click" />
+            </Grid>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

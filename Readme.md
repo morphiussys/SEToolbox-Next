@@ -1,20 +1,23 @@
-## Space Engineers Toolbox
-SE Toolbox is a application for importing and modifying user content for the game Space Engineers.
-It can convert images and 3D models into grids or 3D models into asteroids.
+## Space Engineers Toolbox (SEToolbox-Next)
+SEToolbox-Next is a modernized overhaul of Space Engineers Toolbox for inspecting, editing, and importing user content for Space Engineers.
+It features **SEToolbox Studio** (a dark-themed WPF UI with 3D grid preview, block icons, paint recoloring, blueprint thumbnails, and diagnostics) built on a decoupled headless kernel (`SEToolbox.Core`).
 
 Originally created by Mid-Space productions. Est. 1993
 
-![](http://i.imgur.com/429uvwe.jpg)
+![SEToolbox-Next](SEToolbox/Resources/splash_next.jpg)
 
-Download the [latest release here](https://github.com/mmusu3/SEToolbox/releases/latest).
+Download the [latest release here](https://github.com/morphiussys/SEToolbox-Next/releases/latest).
 
-Check the [wiki](https://github.com/midspace/SEToolbox/wiki) for help using the application.
+Check the [wiki](https://github.com/morphiussys/SEToolbox-Next/wiki) for help using the application.
 
-#### This project is a fork of the original with fixes and changes for newer versions of Space Engineers.
+#### This project is a modernized fork with active UI, kernel, and Space Engineers compatibility updates.
 
-I lack the time for active development of SE Toolbox and so I am only providing compatibilty fixes for game updates as they are needed.
+* Forked from [mmusu3/SEToolbox](https://github.com/mmusu3/SEToolbox), which maintained compatibility fixes for newer versions of Space Engineers.
+* The original author [midspace](https://github.com/midspace) retired from working on [the original SEToolbox](https://github.com/midspace/SEToolbox) as of 2019-08-23 and put it into maintenance mode as described [here](https://forum.keenswh.com/threads/7402115/).
 
-The original author [midspace](https://github.com/midspace) has retired from working on [the original SE Toolbox](https://github.com/midspace/SEToolbox) as of 2019-08-23 and put it into maintainance mode as described [here](https://forum.keenswh.com/threads/7402115/).
+### Requirements & Quick Start
+* **Windows 10 / 11 (64-bit)** with **.NET Framework 4.8** and **Space Engineers** installed locally (no Keen game DLLs are bundled in public releases).
+* Extract the release `.zip` to a folder and run `SEToolbox.Studio.exe`.
 
 ---
 

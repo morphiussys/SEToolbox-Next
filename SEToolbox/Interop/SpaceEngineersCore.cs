@@ -158,7 +158,8 @@
             Log.Debug("LoadLocalization");
 
             // Creating MySandboxGame will reset the CurrentUICulture, so I have to reapply it.
-            Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfoByIetfLanguageTag(GlobalSettings.Default.LanguageCode);
+            var langCode = string.IsNullOrWhiteSpace(GlobalSettings.Default.LanguageCode) ? "en-US" : GlobalSettings.Default.LanguageCode;
+            Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfoByIetfLanguageTag(langCode);
             SpaceEngineersApi.LoadLocalization();
 
             Log.Debug("Creating session.");

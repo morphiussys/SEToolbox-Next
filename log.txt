@@ -1,0 +1,17 @@
+2026-11-29 21:59:03.714 INFO  [1] - Starting.
+2026-11-29 21:59:03.717 INFO  [1] - Loading settings.
+2026-11-29 21:59:03.733 DEBUG [1] - Showing splash screen.
+2026-11-29 21:59:04.040 INFO  [1] - Checking for updates.
+2026-11-29 21:59:04.333 DEBUG [1] - Configuring ServiceLocator.
+2026-11-29 21:59:04.428 DEBUG [1] - Initializing CoreToolbox.
+2026-11-29 21:59:05.188 INFO  [1] - Loading.
+2026-11-29 21:59:05.229 DEBUG [1] - Init MyTexts.
+2026-11-29 21:59:05.345 DEBUG [1] - Loading Space Engineers core.
+2026-11-29 21:59:05.345 DEBUG [1] - SetupBasicGameInfo
+2026-11-29 21:59:05.345 DEBUG [1] - CommonProgramStartup
+2026-11-29 21:59:05.346 DEBUG [1] - MyFileSystem init.
+2026-11-29 21:59:05.347 DEBUG [1] - Creating Steam service.
+2026-11-29 21:59:05.465 DEBUG [1] - Init VRage platform.
+2026-11-29 21:59:05.480 DEBUG [1] - Creating Ugc service.
+2026-11-29 21:59:05.481 DEBUG [1] - MyFileSystem init user specific.
+2026-11-29 21:59:05.481 DEBUG [1] - Load config.

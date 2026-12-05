@@ -451,9 +451,15 @@
 
             if (ActiveWorld?.SectorData != null && ActiveWorld?.Checkpoint != null)
             {
-                foreach (var entityBase in ActiveWorld.SectorData.SectorObjects)
+                var created = ActiveWorld.SectorData.SectorObjects
+                    .AsParallel()
+                    .AsOrdered()
+                    .Select(entityBase => StructureBaseModel.Create(entityBase, ActiveWorld.Savepath))
+                    .Where(s => s != null)
+                    .ToList();
+
+                foreach (var structure in created)
                 {
-                    var structure = StructureBaseModel.Create(entityBase, ActiveWorld.Savepath);
 
                     if (structure is StructureCharacterModel)
                     {
@@ -1302,6 +1308,13 @@
                         {
                             // checking MasterToSlaveTransform is the only method to determine if a ShipConnector is locked (~ MyShipConnectorStatus.Connected), as ConnectedEntityId could still be non-zero when the ShipConnector is ready to lock (~ MyShipConnectorStatus.Connectable).
                             gridEntityNode.CubeEntityNodes.Add(block.EntityId, new CubeEntityNode { GridConnectionType = GridConnectionType.ConnectorLock, EntityId = block.EntityId, Entity = block, RemoteEntityId = shipConnector.ConnectedEntityId });
+                            continue;
+                        }
+
+                        MyObjectBuilder_LandingGear landingGear = block as MyObjectBuilder_LandingGear;
+                        if (landingGear != null && landingGear.IsLocked && landingGear.AttachedEntityId.HasValue && landingGear.AttachedEntityId.Value != 0)
+                        {
+                            gridEntityNode.CubeEntityNodes.Add(block.EntityId, new CubeEntityNode { GridConnectionType = GridConnectionType.GearLock, EntityId = block.EntityId, Entity = block, RemoteEntityId = landingGear.AttachedEntityId.Value, RemoteParentEntityId = landingGear.AttachedEntityId.Value });
                             continue;
                         }
                     }

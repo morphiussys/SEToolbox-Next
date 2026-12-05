@@ -1,4 +1,4 @@
-﻿namespace SEToolbox.ViewModels
+namespace SEToolbox.ViewModels
 {
     using Sandbox.Common.ObjectBuilders;
     using SEToolbox.Interfaces;
@@ -79,12 +79,27 @@
             _dataModel = dataModel;
 
             Selections = new ObservableCollection<IStructureViewBase>();
-            Selections.CollectionChanged += (sender, e) => OnPropertyChanged(nameof(IsMultipleSelections));
+            Selections.CollectionChanged += (sender, e) =>
+            {
+                OnPropertyChanged(nameof(IsMultipleSelections));
+                OnPropertyChanged(nameof(HasSelection));
+                OnPropertyChanged(nameof(IsSingleCubeGridSelected));
+                OnPropertyChanged(nameof(HasCubeGridSelected));
+                OnPropertyChanged(nameof(IsMultiVoxelSelected));
+                RefreshInlinePreview();
+                RefreshInlineCustomizer();
+            };
 
             Structures = new ObservableCollection<IStructureViewBase>();
             foreach (var item in _dataModel.Structures)
             {
                 AddViewModel(item);
+            }
+
+            var view = System.Windows.Data.CollectionViewSource.GetDefaultView(Structures);
+            if (view != null)
+            {
+                view.Filter = FilterStructurePredicate;
             }
 
             UpdateLanguages();
@@ -188,6 +203,198 @@
 
         public ICommand RepairShipsCommand => new DelegateCommand(RepairShipsExecuted, RepairShipsCanExecute);
 
+        public ICommand AnalyzeDependenciesCommand => new DelegateCommand(AnalyzeDependenciesExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
+
+        public ICommand TrashCleanerCommand => new DelegateCommand(TrashCleanerExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
+
+        public ICommand SnapToPlanetCommand => new DelegateCommand(SnapToPlanetExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid && Selections.Count > 0);
+
+        public ICommand GridCustomizerCommand => new DelegateCommand(GridCustomizerExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
+
+        public ICommand Preview3DCommand => new DelegateCommand(Preview3DExecuted, () => Selections.OfType<StructureCubeGridViewModel>().Any());
+
+        public ICommand BlueprintBrowserCommand => new DelegateCommand(BlueprintBrowserExecuted, () => _dataModel.ActiveWorld != null && _dataModel.ActiveWorld.IsValid);
+
+        private readonly UndoManager _undoManager = new UndoManager();
+
+        public ICommand UndoCommand => new DelegateCommand(() => { if (_undoManager.Undo()) IsModified = true; }, () => _undoManager.CanUndo);
+
+        public ICommand RedoCommand => new DelegateCommand(() => { if (_undoManager.Redo()) IsModified = true; }, () => _undoManager.CanRedo);
+
+        public ICommand ToggleDarkThemeCommand => new DelegateCommand(() => ThemeManager.SetDarkTheme(!ThemeManager.IsDarkThemeEnabled));
+
+        private string _searchQuery = string.Empty;
+        private string _entityTypeFilter = "All";
+        private GridCustomizerViewModel _inlineCustomizer;
+
+        public GridCustomizerViewModel InlineCustomizer
+        {
+            get => _inlineCustomizer;
+            set
+            {
+                if (_inlineCustomizer != value)
+                {
+                    _inlineCustomizer = value;
+                    OnPropertyChanged(nameof(InlineCustomizer));
+                }
+            }
+        }
+
+        private void RefreshInlineCustomizer()
+        {
+            var grids = Selections.OfType<StructureCubeGridViewModel>()
+                .Select(v => v.DataModel?.EntityBase as MyObjectBuilder_CubeGrid)
+                .Where(g => g != null)
+                .ToList();
+
+            InlineCustomizer = grids.Count > 0 ? new GridCustomizerViewModel(this, grids) : null;
+        }
+        private System.Windows.Media.Media3D.Model3DGroup _selectedGridPreviewModel;
+        private System.Windows.Media.Media3D.Point3DCollection _selectedGridWireframePoints;
+        private string _selectedGridHeaderText = "Select a Ship or Station to preview in 3D";
+        private System.Threading.CancellationTokenSource _previewCts;
+
+        public string SearchQuery
+        {
+            get => _searchQuery;
+            set
+            {
+                if (_searchQuery != value)
+                {
+                    _searchQuery = value ?? string.Empty;
+                    OnPropertyChanged(nameof(SearchQuery));
+                    System.Windows.Data.CollectionViewSource.GetDefaultView(Structures)?.Refresh();
+                }
+            }
+        }
+
+        public string EntityTypeFilter
+        {
+            get => _entityTypeFilter;
+            set
+            {
+                if (_entityTypeFilter != value)
+                {
+                    _entityTypeFilter = value ?? "All";
+                    OnPropertyChanged(nameof(EntityTypeFilter));
+                    System.Windows.Data.CollectionViewSource.GetDefaultView(Structures)?.Refresh();
+                }
+            }
+        }
+
+        public ICommand SetEntityFilterCommand => new DelegateCommand<string>(filter =>
+        {
+            EntityTypeFilter = string.IsNullOrWhiteSpace(filter) ? "All" : filter;
+        });
+
+        public System.Windows.Media.Media3D.Model3DGroup SelectedGridPreviewModel
+        {
+            get => _selectedGridPreviewModel;
+            private set { _selectedGridPreviewModel = value; OnPropertyChanged(nameof(SelectedGridPreviewModel)); }
+        }
+
+        public System.Windows.Media.Media3D.Point3DCollection SelectedGridWireframePoints
+        {
+            get => _selectedGridWireframePoints;
+            private set { _selectedGridWireframePoints = value; OnPropertyChanged(nameof(SelectedGridWireframePoints)); }
+        }
+
+        public string SelectedGridHeaderText
+        {
+            get => _selectedGridHeaderText;
+            private set { _selectedGridHeaderText = value; OnPropertyChanged(nameof(SelectedGridHeaderText)); }
+        }
+
+        private bool FilterStructurePredicate(object obj)
+        {
+            if (!(obj is IStructureViewBase item))
+                return false;
+
+            if (!string.Equals(_entityTypeFilter, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                var ct = item.DataModel?.ClassType ?? ClassType.Unknown;
+                switch (_entityTypeFilter)
+                {
+                    case "Grids":
+                        if (ct != ClassType.LargeShip && ct != ClassType.SmallShip && ct != ClassType.LargeStation && ct != ClassType.SmallStation)
+                            return false;
+                        break;
+                    case "Planets":
+                        if (ct != ClassType.Planet)
+                            return false;
+                        break;
+                    case "Voxels":
+                        if (ct != ClassType.Voxel)
+                            return false;
+                        break;
+                    case "Players":
+                        if (ct != ClassType.Character)
+                            return false;
+                        break;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                string name = item.DataModel?.DisplayName ?? string.Empty;
+                string desc = item.DataModel?.Description ?? string.Empty;
+                if (name.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) < 0 &&
+                    desc.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) < 0)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private void RefreshInlinePreview()
+        {
+            _previewCts?.Cancel();
+            _previewCts = new System.Threading.CancellationTokenSource();
+            var token = _previewCts.Token;
+
+            var gridVm = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            var grid = gridVm?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
+            if (grid == null)
+            {
+                SelectedGridPreviewModel = null;
+                SelectedGridWireframePoints = null;
+                SelectedGridHeaderText = "Select a Ship or Station to preview in 3D";
+                return;
+            }
+
+            var bounds = GridMeshBuilder.ComputeGridBounds(grid);
+            int blocks = grid.CubeBlocks?.Count ?? 0;
+            string name = string.IsNullOrWhiteSpace(grid.DisplayName) ? "CubeGrid" : grid.DisplayName;
+            SelectedGridHeaderText = $"{name} ({grid.GridSizeEnum}) — {blocks:N0} cubes | {bounds.SizeX:0.#}m × {bounds.SizeY:0.#}m × {bounds.SizeZ:0.#}m";
+
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                var model = GridMeshBuilder.BuildCubeGridModel(grid);
+                if (token.IsCancellationRequested) return;
+                var wire = GridMeshBuilder.BuildCubeGridWireframe(grid);
+                if (token.IsCancellationRequested) return;
+
+                var disp = System.Windows.Application.Current?.Dispatcher;
+                if (disp != null)
+                {
+                    disp.BeginInvoke(new Action(() =>
+                    {
+                        if (!token.IsCancellationRequested)
+                        {
+                            SelectedGridPreviewModel = model;
+                            SelectedGridWireframePoints = wire;
+                        }
+                    }));
+                }
+                else
+                {
+                    SelectedGridPreviewModel = model;
+                    SelectedGridWireframePoints = wire;
+                }
+            }, token);
+        }
+
         public ICommand ResetVelocityCommand => new DelegateCommand(ResetVelocityExecuted, ResetVelocityCanExecute);
 
         public ICommand ConvertToShipCommand => new DelegateCommand(ConvertToShipExecuted, ConvertToShipCanExecute);
@@ -249,6 +456,9 @@
                     if (_selectedStructure != null && !_ignoreUpdateSelection)
                         _selectedStructure.DataModel.InitializeAsync();
                     OnPropertyChanged(nameof(SelectedStructure));
+                    OnPropertyChanged(nameof(IsSingleCubeGridSelected));
+                    OnPropertyChanged(nameof(HasSelection));
+                    OnPropertyChanged(nameof(HasCubeGridSelected));
                 }
             }
         }
@@ -274,6 +484,19 @@
                 return _selections.Count > 1;
             }
         }
+
+        public bool HasSelection => _selections.Count > 0;
+
+        public bool IsSingleCubeGridSelected =>
+            _selections.Count == 1 && _selectedStructure is StructureCubeGridViewModel;
+
+        public bool HasCubeGridSelected =>
+            _selections.OfType<StructureCubeGridViewModel>().Any();
+
+        public bool IsMultiVoxelSelected =>
+            _selections.Count == 2 &&
+            _selections[0].DataModel.ClassType == ClassType.Voxel &&
+            _selections[1].DataModel.ClassType == ClassType.Voxel;
 
         public WorldResource ActiveWorld
         {
@@ -1013,12 +1236,12 @@
 
             Queue<StructureCubeGridModel> searchModels = new Queue<StructureCubeGridModel>();
             List<IStructureViewBase> newSelectionModels = new List<IStructureViewBase>();
-            List<long> searchedIds = new List<long>();
+            HashSet<long> visitedIds = new HashSet<long>();
 
             for (int i = 0; i < Selections.Count; i++)
             {
                 StructureCubeGridModel gridModel = Selections[i].DataModel as StructureCubeGridModel;
-                if (gridModel != null)
+                if (gridModel != null && visitedIds.Add(gridModel.EntityId))
                 {
                     searchModels.Enqueue(gridModel);
                     newSelectionModels.Add(Selections[i]);
@@ -1028,28 +1251,22 @@
             while (searchModels.Count > 0)
             {
                 StructureCubeGridModel gridModel = searchModels.Dequeue();
+                List<MyObjectBuilder_CubeGrid> list = _dataModel.GetConnectedGridNodes(gridModel, minimumConnectionType);
 
-                if (!searchedIds.Contains(gridModel.EntityId))
+                foreach (MyObjectBuilder_CubeGrid cubegrid in list)
                 {
-                    List<MyObjectBuilder_CubeGrid> list = _dataModel.GetConnectedGridNodes(gridModel, minimumConnectionType);
-
-                    foreach (MyObjectBuilder_CubeGrid cubegrid in list)
+                    if (visitedIds.Add(cubegrid.EntityId))
                     {
-                        if (!searchedIds.Contains(cubegrid.EntityId))
+                        foreach (IStructureViewBase structure in Structures)
                         {
-                            foreach (IStructureViewBase structure in Structures)
+                            if (structure.DataModel.EntityId == cubegrid.EntityId)
                             {
-                                if (structure.DataModel.EntityId == cubegrid.EntityId)
-                                {
-                                    searchModels.Enqueue((StructureCubeGridModel)structure.DataModel);
-                                    newSelectionModels.Add(structure);
-                                    break;
-                                }
+                                searchModels.Enqueue((StructureCubeGridModel)structure.DataModel);
+                                newSelectionModels.Add(structure);
+                                break;
                             }
                         }
                     }
-
-                    searchedIds.Add(gridModel.EntityId);
                 }
             }
 
@@ -1060,6 +1277,164 @@
 
                 foreach (IStructureViewBase structure in newSelectionModels)
                     Selections.Add(structure);
+            }
+        }
+
+        public ConstructSummary GetSelectedConstructSummary(bool includeConnectorsAndLandingGear = true)
+        {
+            var root = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            if (root == null)
+                return new ConstructSummary();
+
+            var grids = Structures.OfType<StructureCubeGridViewModel>()
+                .Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid)
+                .Where(g => g != null);
+            var graph = ConstructGraph.Build(grids);
+            return graph.Summarize(root.DataModel.EntityId, includeConnectorsAndLandingGear);
+        }
+
+        public void RotateSelectedConstruct(double yawDeg, double pitchDeg, double rollDeg, bool includeConnectorsAndLandingGear = true)
+        {
+            var root = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            var rootGrid = root?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
+            if (rootGrid?.PositionAndOrientation == null)
+                return;
+
+            var grids = Structures.OfType<StructureCubeGridViewModel>()
+                .Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid)
+                .Where(g => g != null);
+            var graph = ConstructGraph.Build(grids);
+            var construct = graph.GetConnectedComponent(root.DataModel.EntityId, includeConnectorsAndLandingGear);
+            if (construct.Count == 0)
+                return;
+
+            var pivot = (Vector3D)rootGrid.PositionAndOrientation.Value.Position;
+            var q = Quaternion.CreateFromYawPitchRoll(
+                MathHelper.ToRadians((float)yawDeg),
+                MathHelper.ToRadians((float)pitchDeg),
+                MathHelper.ToRadians((float)rollDeg));
+            ConstructGraph.RotateConstructAroundPivot(construct, pivot, q);
+            _dataModel.CalcDistances();
+            IsModified = true;
+        }
+
+        public int ChangeOwnerSelectedConstruct(long ownerId, MyOwnershipShareModeEnum shareMode, bool includeConnectorsAndLandingGear = true)
+        {
+            var root = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            if (root == null)
+                return 0;
+
+            var grids = Structures.OfType<StructureCubeGridViewModel>()
+                .Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid)
+                .Where(g => g != null);
+            var graph = ConstructGraph.Build(grids);
+            var construct = graph.GetConnectedComponent(root.DataModel.EntityId, includeConnectorsAndLandingGear);
+            int count = ConstructGraph.SetConstructOwner(construct, ownerId, shareMode);
+            if (count > 0)
+                IsModified = true;
+            return count;
+        }
+
+        public void AnalyzeDependenciesExecuted()
+        {
+            var grids = Selections.OfType<StructureCubeGridViewModel>().Any()
+                ? Selections.OfType<StructureCubeGridViewModel>().Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid).Where(g => g != null)
+                : Structures.OfType<StructureCubeGridViewModel>().Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid).Where(g => g != null);
+
+            var vm = new DependencyReportViewModel(this, grids);
+            _dialogService.ShowDialog<WindowDependencyReport>(this, vm);
+            if (vm.WasModified)
+                IsModified = true;
+        }
+
+        public void TrashCleanerExecuted()
+        {
+            var entities = _dataModel.ActiveWorld?.Checkpoint != null
+                ? _dataModel.Structures.Select(s => s.EntityBase).Where(e => e != null).ToList()
+                : new List<MyObjectBuilder_EntityBase>();
+            var players = Structures.OfType<StructureCharacterViewModel>()
+                .Where(c => c.DataModel.PositionAndOrientation.HasValue)
+                .Select(c => (Vector3D)c.DataModel.PositionAndOrientation.Value.Position)
+                .ToList();
+
+            var vm = new TrashCleanerViewModel(this, entities, players);
+            _dialogService.ShowDialog<WindowTrashCleaner>(this, vm);
+            if (vm.RemovedCount > 0)
+            {
+                var remaining = new HashSet<long>(entities.Select(e => e.EntityId));
+                for (int i = Structures.Count - 1; i >= 0; i--)
+                {
+                    if (!remaining.Contains(Structures[i].DataModel.EntityId))
+                    {
+                        _dataModel.Structures.Remove(Structures[i].DataModel);
+                        Structures.RemoveAt(i);
+                    }
+                }
+                IsModified = true;
+            }
+        }
+
+        public void SnapToPlanetExecuted()
+        {
+            var planets = Structures.OfType<StructurePlanetViewModel>().ToList();
+            if (planets.Count == 0)
+                return;
+
+            foreach (var sel in Selections)
+            {
+                if (sel?.DataModel == null || !sel.DataModel.PositionAndOrientation.HasValue)
+                    continue;
+
+                var pos = (Vector3D)sel.DataModel.PositionAndOrientation.Value.Position;
+                var nearest = planets.OrderBy(p => Vector3D.Distance(pos, p.DataModel.PositionAndOrientation.HasValue ? (Vector3D)p.DataModel.PositionAndOrientation.Value.Position : Vector3D.Zero)).First();
+                if (!nearest.DataModel.PositionAndOrientation.HasValue)
+                    continue;
+
+                var pCenter = (Vector3D)nearest.DataModel.PositionAndOrientation.Value.Position;
+                double radius = nearest.DataModel is StructurePlanetModel pm ? pm.Radius : 60000.0;
+                var snapped = GpsCoordinate.ComputePlanetSnapPosition(pos, pCenter, radius, 150.0);
+
+                sel.DataModel.PositionX = snapped.X;
+                sel.DataModel.PositionY = snapped.Y;
+                sel.DataModel.PositionZ = snapped.Z;
+            }
+            _dataModel.CalcDistances();
+            IsModified = true;
+        }
+
+        public void GridCustomizerExecuted()
+        {
+            var grids = Selections.OfType<StructureCubeGridViewModel>().Any()
+                ? Selections.OfType<StructureCubeGridViewModel>().Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid).Where(g => g != null)
+                : Structures.OfType<StructureCubeGridViewModel>().Select(v => v.DataModel.EntityBase as MyObjectBuilder_CubeGrid).Where(g => g != null);
+
+            var vm = new GridCustomizerViewModel(this, grids);
+            _dialogService.ShowDialog<WindowGridCustomizer>(this, vm);
+            if (vm.WasModified)
+                IsModified = true;
+        }
+
+        public void Preview3DExecuted()
+        {
+            var gridVm = Selections.OfType<StructureCubeGridViewModel>().FirstOrDefault();
+            var grid = gridVm?.DataModel?.EntityBase as MyObjectBuilder_CubeGrid;
+            if (grid == null)
+                return;
+
+            var vm = new Preview3DViewModel(this, grid);
+            _dialogService.ShowDialog<WindowPreview3D>(this, vm);
+        }
+
+        public void BlueprintBrowserExecuted()
+        {
+            string bpRoot = _dataModel.ActiveWorld?.DataPath?.BlueprintsPath;
+            var vm = new BlueprintBrowserViewModel(this, bpRoot);
+            _dialogService.ShowDialog<WindowBlueprintBrowser>(this, vm);
+            if (vm.ImportedGrids.Count > 0)
+            {
+                foreach (var g in vm.ImportedGrids)
+                    _dataModel.AddEntity(g);
+                IsModified = true;
             }
         }
 

@@ -13,6 +13,8 @@
             <ColumnDefinition/>
             <ColumnDefinition/>
             <ColumnDefinition/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <Grid Grid.Column="0">
             <TextBox ToolTip="{lex:Loc CtlPositionXTooltip}" AutomationProperties.AutomationId="PositionX" VerticalAlignment="Center" VerticalContentAlignment="Center">
@@ -38,5 +40,7 @@
             </TextBox>
             <TextBlock Text="{lex:Loc CtlPositionZLabel}" Background="Transparent" Foreground="LightSteelBlue" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="4,0" IsHitTestVisible="False" />
         </Grid>
+        <Button Grid.Column="3" Content="Paste GPS" Command="{Binding PasteGpsCommand}" Margin="4,0,0,0" Padding="5,1" FontSize="10" VerticalAlignment="Center" ToolTip="Paste SE GPS:Name:X:Y:Z:#Color: from clipboard" />
+        <Button Grid.Column="4" Content="Copy GPS" Command="{Binding CopyGpsCommand}" Margin="3,0,0,0" Padding="5,1" FontSize="10" VerticalAlignment="Center" ToolTip="Copy position as SE GPS string" />
     </Grid>
 </UserControl>

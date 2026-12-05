@@ -1,0 +1,40 @@
+<ui:FluentWindow x:Class="SEToolbox.Studio.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Studio Settings (Ctrl+,)"
+        Width="660" Height="360"
+        WindowStartupLocation="CenterOwner"
+        ExtendsContentIntoTitleBar="True"
+        WindowBackdropType="None"
+        Background="#11141B">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Studio Settings" Height="36" Background="#11141B" />
+
+        <StackPanel Grid.Row="1" Margin="16">
+            <TextBlock Text="Space Engineers Bin64 Path" Foreground="#9CA3AF" FontSize="11" Margin="0,0,0,4" />
+            <ui:TextBox x:Name="BinPathBox" Margin="0,0,0,12" />
+
+            <TextBlock Text="Space Engineers Content Path" Foreground="#9CA3AF" FontSize="11" Margin="0,0,0,4" />
+            <ui:TextBox x:Name="ContentPathBox" Margin="0,0,0,12" />
+
+            <TextBlock Text="Space Engineers UserData Path (Saves &amp; Blueprints)" Foreground="#9CA3AF" FontSize="11" Margin="0,0,0,4" />
+            <ui:TextBox x:Name="UserDataPathBox" Margin="0,0,0,12" />
+
+            <TextBlock Text="Saving will update paths and rescan Worlds and Blueprints." Foreground="#6B7280" FontSize="12" />
+        </StackPanel>
+
+        <Border Grid.Row="2" Background="#151922" BorderBrush="#2C3340" BorderThickness="0,1,0,0" Padding="12,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <ui:Button Content="Save &amp; Rescan" Icon="{ui:SymbolIcon Save24}" Click="Save_Click" Appearance="Primary" Margin="0,0,8,0" />
+                <ui:Button Content="Cancel" Appearance="Secondary" Click="Cancel_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

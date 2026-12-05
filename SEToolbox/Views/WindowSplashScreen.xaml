@@ -2,12 +2,11 @@
     x:Class="SEToolbox.Views.WindowSplashScreen"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:converters="clr-namespace:SEToolbox.Converters"
-    Title="SE Toolbox" Height="256" Width="256" WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True">
-    <Window.Resources>
-        <converters:ResourceToImageConverter x:Key="ResourceToImageConverter"/>
-    </Window.Resources>
-    <Window.Background>
-        <ImageBrush ImageSource="{Binding Converter={StaticResource ResourceToImageConverter}, ConverterParameter=ToolboxSplash}" />
-    </Window.Background>
+    Title="SE Toolbox Next" Height="384" Width="384"
+    WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent">
+    <Border CornerRadius="12" BorderBrush="#F59E0B" BorderThickness="2" ClipToBounds="True">
+        <Border.Background>
+            <ImageBrush ImageSource="/SEToolbox;component/Resources/splash_next.jpg" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
 </Window>

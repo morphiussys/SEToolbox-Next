@@ -1,0 +1,96 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <LangVersion>latest</LangVersion>
+    <Platforms>AnyCPU;x64</Platforms>
+    <OutputPath>..\Bin\$(Platform)\$(Configuration)</OutputPath>
+    <RootNamespace>SEToolbox.Core</RootNamespace>
+    <AssemblyName>SEToolbox.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(MSBuildThisFileDirectory)..\global.targets" Condition="exists('$(MSBuildThisFileDirectory)..\global.targets')" />
+  </ImportGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Management" />
+    <Reference Include="ProtoBuf.Net">
+      <HintPath>$(BinPath)\ProtoBuf.Net.dll</HintPath>
+    </Reference>
+    <Reference Include="ProtoBuf.Net.Core">
+      <HintPath>$(BinPath)\ProtoBuf.Net.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Sandbox.Common">
+      <HintPath>$(BinPath)\Sandbox.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Sandbox.Game">
+      <HintPath>$(BinPath)\Sandbox.Game.dll</HintPath>
+    </Reference>
+    <Reference Include="SharpDX.DXGI">
+      <HintPath>$(BinPath)\SharpDX.DXGI.dll</HintPath>
+    </Reference>
+    <Reference Include="SpaceEngineers.Game">
+      <HintPath>$(BinPath)\SpaceEngineers.Game.dll</HintPath>
+    </Reference>
+    <Reference Include="SpaceEngineers.ObjectBuilders">
+      <HintPath>$(BinPath)\SpaceEngineers.ObjectBuilders.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage">
+      <HintPath>$(BinPath)\VRage.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Game">
+      <HintPath>$(BinPath)\VRage.Game.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Input">
+      <HintPath>$(BinPath)\VRage.Input.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Library">
+      <HintPath>$(BinPath)\VRage.Library.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Math">
+      <HintPath>$(BinPath)\VRage.Math.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.NativeWrapper">
+      <HintPath>$(BinPath)\VRage.NativeWrapper.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Render">
+      <HintPath>$(BinPath)\VRage.Render.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Render11">
+      <HintPath>$(BinPath)\VRage.Render11.dll</HintPath>
+    </Reference>
+    <Reference Include="VRage.Steam">
+      <HintPath>$(BinPath)\VRage.Steam.dll</HintPath>
+    </Reference>
+    <Reference Include="Steamworks.NET">
+      <HintPath>$(BinPath)\Steamworks.NET.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ComponentModel.Annotations" Version="5.0.0" />
+    <PackageReference Include="System.Memory" Version="4.5.5" />
+    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.0.0" />
+  </ItemGroup>
+
+  <!-- Share pure headless Keen interop, services, and support from SEToolbox without WPF/WinForms -->
+  <ItemGroup>
+    <Compile Include="..\SEToolbox\Interop\BlueprintRequirement.cs" Link="Interop\BlueprintRequirement.cs" />
+    <Compile Include="..\SEToolbox\Interop\ClassType.cs" Link="Interop\ClassType.cs" />
+    <Compile Include="..\SEToolbox\Interop\SpaceEngineersApi.cs" Link="Interop\SpaceEngineersApi.cs" />
+    <Compile Include="..\SEToolbox\Interop\SpaceEngineersConsts.cs" Link="Interop\SpaceEngineersConsts.cs" />
+    <Compile Include="..\SEToolbox\Interop\SubtypeId.cs" Link="Interop\SubtypeId.cs" />
+    <Compile Include="..\SEToolbox\Interop\ToolboxPlatform.cs" Link="Interop\ToolboxPlatform.cs" />
+    <Compile Include="..\SEToolbox\Interop\UserDataPath.cs" Link="Interop\UserDataPath.cs" />
+    <Compile Include="..\SEToolbox\Services\BlueprintLibraryService.cs" Link="Services\BlueprintLibraryService.cs" />
+    <Compile Include="..\SEToolbox\Services\DependencyAnalyzer.cs" Link="Services\DependencyAnalyzer.cs" />
+    <Compile Include="..\SEToolbox\Services\GridCustomizerService.cs" Link="Services\GridCustomizerService.cs" />
+    <Compile Include="..\SEToolbox\Services\WorldCleanerService.cs" Link="Services\WorldCleanerService.cs" />
+    <Compile Include="..\SEToolbox\Support\ConstructGraph.cs" Link="Support\ConstructGraph.cs" />
+    <Compile Include="..\SEToolbox\Support\GpsCoordinate.cs" Link="Support\GpsCoordinate.cs" />
+    <Compile Include="..\SEToolbox\Support\TempfileUtil.cs" Link="Support\TempfileUtil.cs" />
+    <Compile Include="..\SEToolbox\Support\UndoManager.cs" Link="Support\UndoManager.cs" />
+  </ItemGroup>
+</Project>
