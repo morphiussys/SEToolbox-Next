@@ -531,13 +531,14 @@ namespace SEToolbox.Core.Kernel
                 AddTri(a, c, d);
             }
 
-            void EmitSlopePrism(float yFrontTop, float yBackTop, float yBottom)
+            void EmitSlopePrism(float yFrontTop, float yBackTop, float yBottom, float zBack = float.NaN)
             {
-                // SE local axes: -Z (Front) is the tall vertical face; +Z (Back) is the low/tip edge.
+                if (float.IsNaN(zBack)) zBack = h;
+                // SE local axes: -Z (Front) is the tall vertical face; +Z (or zBack) is the low/tip edge.
                 var bfl = new Vector3(-h, yBottom, -h);
                 var bfr = new Vector3(h, yBottom, -h);
-                var bbl = new Vector3(-h, yBottom, h);
-                var bbr = new Vector3(h, yBottom, h);
+                var bbl = new Vector3(-h, yBottom, zBack);
+                var bbr = new Vector3(h, yBottom, zBack);
                 var tfl = new Vector3(-h, yFrontTop, -h);
                 var tfr = new Vector3(h, yFrontTop, -h);
 
@@ -547,8 +548,8 @@ namespace SEToolbox.Core.Kernel
 
                 if (yBackTop > yBottom + 0.001f)
                 {
-                    var tbl = new Vector3(-h, yBackTop, h);
-                    var tbr = new Vector3(h, yBackTop, h);
+                    var tbl = new Vector3(-h, yBackTop, zBack);
+                    var tbr = new Vector3(h, yBackTop, zBack);
                     AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
                     AddBoxQuad(tfl, tbl, tbr, tfr); // slope/top (+Y, +Z)
                     AddBoxQuad(bfl, bbl, tbl, tfl); // left (-X)
@@ -562,13 +563,15 @@ namespace SEToolbox.Core.Kernel
                 }
             }
 
-            void EmitCornerPyramid(float topY)
+            void EmitCornerPyramid(float topY, float minX = float.NaN, float minZ = float.NaN)
             {
-                // Tall corner at (-h, topY, -h) tapering to (+h, -h, -h) and (-h, -h, +h).
-                var bfl = new Vector3(-h, -h, -h);
-                var bfr = new Vector3(h, -h, -h);
-                var bbl = new Vector3(-h, -h, h);
-                var tfl = new Vector3(-h, topY, -h);
+                if (float.IsNaN(minX)) minX = -h;
+                if (float.IsNaN(minZ)) minZ = -h;
+                // Tall corner at (minX, topY, minZ) tapering to (+h, -h, minZ) and (minX, -h, +h).
+                var bfl = new Vector3(minX, -h, minZ);
+                var bfr = new Vector3(h, -h, minZ);
+                var bbl = new Vector3(minX, -h, h);
+                var tfl = new Vector3(minX, topY, minZ);
                 AddTri(bfl, bfr, bbl); // bottom (-Y)
                 AddTri(bfl, tfl, bfr); // front (-Z)
                 AddTri(bfl, bbl, tfl); // left (-X)
@@ -593,14 +596,18 @@ namespace SEToolbox.Core.Kernel
                     return true;
 
                 case MyCubeTopology.Slope2Tip:
-                case MyCubeTopology.HalfSlopeBox:
                 case MyCubeTopology.SlopeTransitionTip:
                 case MyCubeTopology.SlopeTransitionTipMirrored:
                     EmitSlopePrism(0f, -h, -h);
                     return true;
 
+                case MyCubeTopology.HalfSlopeBox:
+                    // LargeHalfSlopeArmorBlock occupies Z in [-h, 0], Y in [-h, 0]
+                    EmitSlopePrism(0f, -h, -h, 0f);
+                    return true;
+
                 case MyCubeTopology.HalfSlopeInverted:
-                    EmitSlopePrism(h, 0f, 0f);
+                    EmitSlopePrism(h, 0f, 0f, 0f);
                     return true;
 
                 case MyCubeTopology.HalfBox:
@@ -622,10 +629,14 @@ namespace SEToolbox.Core.Kernel
                     EmitCornerPyramid(h * 0.5f);
                     return true;
 
-                case MyCubeTopology.Corner2Tip:
-                case MyCubeTopology.SlopedCornerTip:
                 case MyCubeTopology.HalfSlopeCorner:
                 case MyCubeTopology.HalfSlopeCornerInverted:
+                    // Occupies [0..+h] x [-h..0] x [0..+h]
+                    EmitCornerPyramid(0f, 0f, 0f);
+                    return true;
+
+                case MyCubeTopology.Corner2Tip:
+                case MyCubeTopology.SlopedCornerTip:
                 case MyCubeTopology.HalfSlopedCorner:
                 case MyCubeTopology.HalfSlopedCornerBase:
                 case MyCubeTopology.HalfCorner:
