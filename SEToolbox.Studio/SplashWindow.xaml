@@ -13,5 +13,7 @@
         <Border.Background>
             <ImageBrush ImageSource="/SEToolbox.Studio;component/Resources/splash_next.jpg" Stretch="UniformToFill" />
         </Border.Background>
+        <ProgressBar IsIndeterminate="True" Height="4" VerticalAlignment="Bottom"
+                     Foreground="#F59E0B" Background="#66000000" BorderThickness="0" />
     </Border>
 </Window>
