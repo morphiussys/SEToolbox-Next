@@ -5,6 +5,7 @@
         xmlns:helix="http://helix-toolkit.org/wpf"
         xmlns:local="clr-namespace:SEToolbox.Studio"
         Title="SE Toolbox Studio (Headless Core + Modern UI)"
+        Icon="pack://application:,,,/app.ico"
         Width="1360" Height="840"
         WindowStartupLocation="CenterScreen"
         ExtendsContentIntoTitleBar="True"
