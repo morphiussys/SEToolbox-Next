@@ -338,7 +338,10 @@ namespace SEToolbox.Core.Kernel
             }, ct);
         }
 
-        public Task<GridMeshData> BuildGridMeshDataAsync(long entityId, CancellationToken ct = default)
+        public Task<GridMeshData> BuildGridMeshDataAsync(long entityId, CancellationToken ct = default) =>
+            BuildGridMeshDataAsync(entityId, GridPreviewMode.SmartHybrid, 250000, ct);
+
+        public Task<GridMeshData> BuildGridMeshDataAsync(long entityId, GridPreviewMode mode, int maxTriangles = 250000, CancellationToken ct = default)
         {
             return Task.Run(() =>
             {
@@ -346,23 +349,42 @@ namespace SEToolbox.Core.Kernel
                 if (grid?.CubeBlocks == null || grid.CubeBlocks.Count == 0)
                     return new GridMeshData();
 
+                SeKernelHost.LoadDefinitions();
+
                 var mesh = new GridMeshData { TotalBlocks = grid.CubeBlocks.Count };
                 float cellSize = grid.GridSizeEnum == MyCubeSize.Large ? 2.5f : 0.5f;
 
                 var occupied = new HashSet<Vector3I>();
+                var blockEntries = new List<(MyObjectBuilder_CubeBlock Block, Sandbox.Definitions.MyCubeBlockDefinition Def, Matrix Orientation, Vector3I AbsSize)>(grid.CubeBlocks.Count);
+
                 int minX = int.MaxValue, minY = int.MaxValue, minZ = int.MaxValue;
                 int maxX = int.MinValue, maxY = int.MinValue, maxZ = int.MinValue;
 
                 foreach (var b in grid.CubeBlocks)
                 {
-                    var p = (Vector3I)b.Min;
-                    occupied.Add(p);
-                    if (p.X < minX) minX = p.X;
-                    if (p.Y < minY) minY = p.Y;
-                    if (p.Z < minZ) minZ = p.Z;
-                    if (p.X > maxX) maxX = p.X;
-                    if (p.Y > maxY) maxY = p.Y;
-                    if (p.Z > maxZ) maxZ = p.Z;
+                    ct.ThrowIfCancellationRequested();
+                    var def = SpaceEngineersApi.GetCubeDefinition(b.TypeId, grid.GridSizeEnum, b.SubtypeName);
+                    MyBlockOrientation orient = b.BlockOrientation;
+                    orient.GetMatrix(out Matrix rotMatrix);
+
+                    var rawSize = def?.Size ?? Vector3I.One;
+                    Vector3I.TransformNormal(ref rawSize, ref rotMatrix, out var rotated);
+                    var absSize = new Vector3I(Math.Max(1, Math.Abs(rotated.X)), Math.Max(1, Math.Abs(rotated.Y)), Math.Max(1, Math.Abs(rotated.Z)));
+                    blockEntries.Add((b, def, rotMatrix, absSize));
+
+                    var bMin = (Vector3I)b.Min;
+                    var bMax = bMin + absSize - Vector3I.One;
+                    if (bMin.X < minX) minX = bMin.X;
+                    if (bMin.Y < minY) minY = bMin.Y;
+                    if (bMin.Z < minZ) minZ = bMin.Z;
+                    if (bMax.X > maxX) maxX = bMax.X;
+                    if (bMax.Y > maxY) maxY = bMax.Y;
+                    if (bMax.Z > maxZ) maxZ = bMax.Z;
+
+                    for (int x = bMin.X; x <= bMax.X; x++)
+                        for (int y = bMin.Y; y <= bMax.Y; y++)
+                            for (int z = bMin.Z; z <= bMax.Z; z++)
+                                occupied.Add(new Vector3I(x, y, z));
                 }
 
                 var center = new Vector3((minX + maxX) * 0.5f * cellSize, (minY + maxY) * 0.5f * cellSize, (minZ + maxZ) * 0.5f * cellSize);
@@ -370,79 +392,282 @@ namespace SEToolbox.Core.Kernel
                 mesh.BoundsY = (maxY - minY + 1) * cellSize;
                 mesh.BoundsZ = (maxZ - minZ + 1) * cellSize;
 
+                var bucketMap = new Dictionary<int, GridMeshBucket>();
                 float half = cellSize * 0.5f;
-                foreach (var p in occupied)
+
+                foreach (var entry in blockEntries)
                 {
                     ct.ThrowIfCancellationRequested();
-                    float cx = p.X * cellSize - center.X;
-                    float cy = p.Y * cellSize - center.Y;
-                    float cz = p.Z * cellSize - center.Z;
+                    var b = entry.Block;
+                    var def = entry.Def;
+                    var bMin = (Vector3I)b.Min;
 
-                    if (!occupied.Contains(new Vector3I(p.X + 1, p.Y, p.Z))) AddQuad(mesh, cx + half, cy, cz, 1, 0, 0, half);
-                    if (!occupied.Contains(new Vector3I(p.X - 1, p.Y, p.Z))) AddQuad(mesh, cx - half, cy, cz, -1, 0, 0, half);
-                    if (!occupied.Contains(new Vector3I(p.X, p.Y + 1, p.Z))) AddQuad(mesh, cx, cy + half, cz, 0, 1, 0, half);
-                    if (!occupied.Contains(new Vector3I(p.X, p.Y - 1, p.Z))) AddQuad(mesh, cx, cy - half, cz, 0, -1, 0, half);
-                    if (!occupied.Contains(new Vector3I(p.X, p.Y, p.Z + 1))) AddQuad(mesh, cx, cy, cz + half, 0, 0, 1, half);
-                    if (!occupied.Contains(new Vector3I(p.X, p.Y, p.Z - 1))) AddQuad(mesh, cx, cy, cz - half, 0, 0, -1, half);
+                    var rgb = SeHsvToRgb(b.ColorMaskHSV);
+                    int colorKey = (rgb.R << 16) | (rgb.G << 8) | rgb.B;
+                    if (!bucketMap.TryGetValue(colorKey, out var bucket))
+                    {
+                        bucket = new GridMeshBucket { R = rgb.R, G = rgb.G, B = rgb.B };
+                        bucketMap[colorKey] = bucket;
+                    }
+
+                    bool useMwm = mode != GridPreviewMode.FastCubes &&
+                                  !(mode == GridPreviewMode.SmartHybrid && IsFullArmorCube(def));
+
+                    bool enclosed = useMwm && IsCompletelyEnclosed(occupied, bMin, entry.AbsSize);
+                    if (enclosed)
+                        continue;
+
+                    CachedMwmMesh mwm = null;
+                    if (useMwm && !string.IsNullOrWhiteSpace(def?.Model))
+                    {
+                        mwm = SeMwmMeshCache.GetOrLoad(def.Model);
+                        if (mwm != null && mode == GridPreviewMode.SmartHybrid && mesh.RenderedTriangles + mwm.TriangleCount > maxTriangles)
+                        {
+                            mesh.UsedFallbackHull = true;
+                            mwm = null;
+                        }
+                    }
+
+                    if (mwm != null)
+                    {
+                        var blockCenter = new Vector3(
+                            (bMin.X + (entry.AbsSize.X - 1) * 0.5f) * cellSize - center.X,
+                            (bMin.Y + (entry.AbsSize.Y - 1) * 0.5f) * cellSize - center.Y,
+                            (bMin.Z + (entry.AbsSize.Z - 1) * 0.5f) * cellSize - center.Z);
+
+                        int baseIdx = bucket.Positions.Count;
+                        var rot = entry.Orientation;
+                        for (int i = 0; i < mwm.Positions.Length; i++)
+                        {
+                            var v = Vector3.Transform(mwm.Positions[i], rot) + blockCenter;
+                            bucket.Positions.Add(new MeshPoint3(v.X, v.Y, v.Z));
+                        }
+                        for (int i = 0; i < mwm.Indices.Length; i++)
+                            bucket.TriangleIndices.Add(baseIdx + mwm.Indices[i]);
+
+                        mesh.RenderedTriangles += mwm.TriangleCount;
+                        mesh.RenderedFaces += mwm.TriangleCount;
+                    }
+                    else if (useMwm && def?.CubeDefinition != null && TryEmitArmorTopology(bucket, mesh, def.CubeDefinition.CubeTopology, entry.Orientation, bMin, entry.AbsSize, cellSize, center))
+                    {
+                        // Analytical armor slope/corner/half-block emitted.
+                    }
+                    else
+                    {
+                        var bMax = bMin + entry.AbsSize - Vector3I.One;
+                        for (int x = bMin.X; x <= bMax.X; x++)
+                        {
+                            for (int y = bMin.Y; y <= bMax.Y; y++)
+                            {
+                                for (int z = bMin.Z; z <= bMax.Z; z++)
+                                {
+                                    float cx = x * cellSize - center.X;
+                                    float cy = y * cellSize - center.Y;
+                                    float cz = z * cellSize - center.Z;
+                                    if (!occupied.Contains(new Vector3I(x + 1, y, z))) AddBucketQuad(bucket, mesh, cx + half, cy, cz, 1, 0, 0, half);
+                                    if (!occupied.Contains(new Vector3I(x - 1, y, z))) AddBucketQuad(bucket, mesh, cx - half, cy, cz, -1, 0, 0, half);
+                                    if (!occupied.Contains(new Vector3I(x, y + 1, z))) AddBucketQuad(bucket, mesh, cx, cy + half, cz, 0, 1, 0, half);
+                                    if (!occupied.Contains(new Vector3I(x, y - 1, z))) AddBucketQuad(bucket, mesh, cx, cy - half, cz, 0, -1, 0, half);
+                                    if (!occupied.Contains(new Vector3I(x, y, z + 1))) AddBucketQuad(bucket, mesh, cx, cy, cz + half, 0, 0, 1, half);
+                                    if (!occupied.Contains(new Vector3I(x, y, z - 1))) AddBucketQuad(bucket, mesh, cx, cy, cz - half, 0, 0, -1, half);
+                                }
+                            }
+                        }
+                    }
                 }
 
+                mesh.Buckets.AddRange(bucketMap.Values.Where(bk => bk.TriangleIndices.Count > 0));
                 return mesh;
             }, ct);
         }
 
-        private static void AddQuad(GridMeshData mesh, float x, float y, float z, int nx, int ny, int nz, float h)
+        private static bool IsFullArmorCube(Sandbox.Definitions.MyCubeBlockDefinition def)
         {
-            int idx = mesh.Positions.Count;
+            if (def == null || def.Size != Vector3I.One)
+                return false;
+            var subtype = def.Id.SubtypeName;
+            return !string.IsNullOrEmpty(subtype) && subtype.EndsWith("ArmorBlock", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool TryEmitArmorTopology(
+            GridMeshBucket bucket,
+            GridMeshData mesh,
+            MyCubeTopology topology,
+            Matrix rot,
+            Vector3I bMin,
+            Vector3I absSize,
+            float cellSize,
+            Vector3 gridCenter)
+        {
+            float h = cellSize * 0.5f;
+            var blockCenter = new Vector3(
+                (bMin.X + (absSize.X - 1) * 0.5f) * cellSize - gridCenter.X,
+                (bMin.Y + (absSize.Y - 1) * 0.5f) * cellSize - gridCenter.Y,
+                (bMin.Z + (absSize.Z - 1) * 0.5f) * cellSize - gridCenter.Z);
+
+            void AddTri(Vector3 a, Vector3 b, Vector3 c)
+            {
+                int idx = bucket.Positions.Count;
+                var va = Vector3.Transform(a, rot) + blockCenter;
+                var vb = Vector3.Transform(b, rot) + blockCenter;
+                var vc = Vector3.Transform(c, rot) + blockCenter;
+                bucket.Positions.Add(new MeshPoint3(va.X, va.Y, va.Z));
+                bucket.Positions.Add(new MeshPoint3(vb.X, vb.Y, vb.Z));
+                bucket.Positions.Add(new MeshPoint3(vc.X, vc.Y, vc.Z));
+                bucket.TriangleIndices.Add(idx);
+                bucket.TriangleIndices.Add(idx + 1);
+                bucket.TriangleIndices.Add(idx + 2);
+                mesh.RenderedTriangles++;
+                mesh.RenderedFaces++;
+            }
+
+            void AddBoxQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                AddTri(a, b, c);
+                AddTri(a, c, d);
+            }
+
+            if (topology == MyCubeTopology.Slope)
+            {
+                // Wedge: bottom (-Y), back (+Z), slope from (-Y,-Z) up to (+Y,+Z)
+                var bfl = new Vector3(-h, -h, -h);
+                var bfr = new Vector3(h, -h, -h);
+                var bbl = new Vector3(-h, -h, h);
+                var bbr = new Vector3(h, -h, h);
+                var tbl = new Vector3(-h, h, h);
+                var tbr = new Vector3(h, h, h);
+
+                AddBoxQuad(bfl, bbl, bbr, bfr); // bottom
+                AddBoxQuad(bbl, tbl, tbr, bbr); // back
+                AddBoxQuad(bfl, bfr, tbr, tbl); // slope
+                AddTri(bfl, tbl, bbl);          // left tri
+                AddTri(bfr, bbr, tbr);          // right tri
+                return true;
+            }
+
+            if (topology == MyCubeTopology.HalfBox)
+            {
+                var bfl = new Vector3(-h, -h, -h);
+                var bfr = new Vector3(h, -h, -h);
+                var bbl = new Vector3(-h, -h, h);
+                var bbr = new Vector3(h, -h, h);
+                var tfl = new Vector3(-h, 0, -h);
+                var tfr = new Vector3(h, 0, -h);
+                var tbl = new Vector3(-h, 0, h);
+                var tbr = new Vector3(h, 0, h);
+
+                AddBoxQuad(bfl, bbl, bbr, bfr); // bottom
+                AddBoxQuad(tfl, tfr, tbr, tbl); // top
+                AddBoxQuad(bfl, bfr, tfr, tfl); // front
+                AddBoxQuad(bbr, bbl, tbl, tbr); // back
+                AddBoxQuad(bbl, bfl, tfl, tbl); // left
+                AddBoxQuad(bfr, bbr, tbr, tfr); // right
+                return true;
+            }
+
+            if (topology == MyCubeTopology.Corner)
+            {
+                var bfl = new Vector3(-h, -h, -h);
+                var bfr = new Vector3(h, -h, -h);
+                var bbr = new Vector3(h, -h, h);
+                var tbr = new Vector3(h, h, h);
+                AddTri(bfl, bbr, bfr); // bottom
+                AddTri(bfl, bfr, tbr); // front-slope
+                AddTri(bfr, bbr, tbr); // right
+                AddTri(bfl, tbr, bbr); // diagonal-left
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsCompletelyEnclosed(HashSet<Vector3I> occupied, Vector3I bMin, Vector3I absSize)
+        {
+            var bMax = bMin + absSize - Vector3I.One;
+            for (int x = bMin.X; x <= bMax.X; x++)
+            {
+                for (int y = bMin.Y; y <= bMax.Y; y++)
+                {
+                    if (!occupied.Contains(new Vector3I(x, y, bMin.Z - 1)) ||
+                        !occupied.Contains(new Vector3I(x, y, bMax.Z + 1)))
+                        return false;
+                }
+            }
+            for (int x = bMin.X; x <= bMax.X; x++)
+            {
+                for (int z = bMin.Z; z <= bMax.Z; z++)
+                {
+                    if (!occupied.Contains(new Vector3I(x, bMin.Y - 1, z)) ||
+                        !occupied.Contains(new Vector3I(x, bMax.Y + 1, z)))
+                        return false;
+                }
+            }
+            for (int y = bMin.Y; y <= bMax.Y; y++)
+            {
+                for (int z = bMin.Z; z <= bMax.Z; z++)
+                {
+                    if (!occupied.Contains(new Vector3I(bMin.X - 1, y, z)) ||
+                        !occupied.Contains(new Vector3I(bMax.X + 1, y, z)))
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        private static void AddBucketQuad(GridMeshBucket bucket, GridMeshData mesh, float x, float y, float z, int nx, int ny, int nz, float h)
+        {
+            int idx = bucket.Positions.Count;
             if (nx > 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z + h));
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z - h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z - h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z + h));
+                bucket.Positions.Add(new MeshPoint3(x, y - h, z + h));
+                bucket.Positions.Add(new MeshPoint3(x, y - h, z - h));
+                bucket.Positions.Add(new MeshPoint3(x, y + h, z - h));
+                bucket.Positions.Add(new MeshPoint3(x, y + h, z + h));
             }
             else if (nx < 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z - h));
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z + h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z + h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z - h));
+                bucket.Positions.Add(new MeshPoint3(x, y - h, z - h));
+                bucket.Positions.Add(new MeshPoint3(x, y - h, z + h));
+                bucket.Positions.Add(new MeshPoint3(x, y + h, z + h));
+                bucket.Positions.Add(new MeshPoint3(x, y + h, z - h));
             }
             else if (ny > 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x - h, y, z + h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z + h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z - h));
-                mesh.Positions.Add(new MeshPoint3(x - h, y, z - h));
+                bucket.Positions.Add(new MeshPoint3(x - h, y, z + h));
+                bucket.Positions.Add(new MeshPoint3(x + h, y, z + h));
+                bucket.Positions.Add(new MeshPoint3(x + h, y, z - h));
+                bucket.Positions.Add(new MeshPoint3(x - h, y, z - h));
             }
             else if (ny < 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x - h, y, z - h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z - h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z + h));
-                mesh.Positions.Add(new MeshPoint3(x - h, y, z + h));
+                bucket.Positions.Add(new MeshPoint3(x - h, y, z - h));
+                bucket.Positions.Add(new MeshPoint3(x + h, y, z - h));
+                bucket.Positions.Add(new MeshPoint3(x + h, y, z + h));
+                bucket.Positions.Add(new MeshPoint3(x - h, y, z + h));
             }
             else if (nz > 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x - h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x + h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x + h, y + h, z));
-                mesh.Positions.Add(new MeshPoint3(x - h, y + h, z));
+                bucket.Positions.Add(new MeshPoint3(x - h, y - h, z));
+                bucket.Positions.Add(new MeshPoint3(x + h, y - h, z));
+                bucket.Positions.Add(new MeshPoint3(x + h, y + h, z));
+                bucket.Positions.Add(new MeshPoint3(x - h, y + h, z));
             }
             else
             {
-                mesh.Positions.Add(new MeshPoint3(x + h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x - h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x - h, y + h, z));
-                mesh.Positions.Add(new MeshPoint3(x + h, y + h, z));
+                bucket.Positions.Add(new MeshPoint3(x + h, y - h, z));
+                bucket.Positions.Add(new MeshPoint3(x - h, y - h, z));
+                bucket.Positions.Add(new MeshPoint3(x - h, y + h, z));
+                bucket.Positions.Add(new MeshPoint3(x + h, y + h, z));
             }
 
-            mesh.TriangleIndices.Add(idx);
-            mesh.TriangleIndices.Add(idx + 1);
-            mesh.TriangleIndices.Add(idx + 2);
-            mesh.TriangleIndices.Add(idx);
-            mesh.TriangleIndices.Add(idx + 2);
-            mesh.TriangleIndices.Add(idx + 3);
+            bucket.TriangleIndices.Add(idx);
+            bucket.TriangleIndices.Add(idx + 1);
+            bucket.TriangleIndices.Add(idx + 2);
+            bucket.TriangleIndices.Add(idx);
+            bucket.TriangleIndices.Add(idx + 2);
+            bucket.TriangleIndices.Add(idx + 3);
             mesh.RenderedFaces++;
+            mesh.RenderedTriangles += 2;
         }
 
         public int RepairGrid(long entityId)

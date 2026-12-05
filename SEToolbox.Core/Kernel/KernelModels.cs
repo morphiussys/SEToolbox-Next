@@ -93,13 +93,32 @@ namespace SEToolbox.Core.Kernel
         }
     }
 
+    public enum GridPreviewMode
+    {
+        SmartHybrid = 0,
+        FastCubes = 1,
+        FullMwm = 2
+    }
+
+    public sealed class GridMeshBucket
+    {
+        public byte R { get; set; }
+        public byte G { get; set; }
+        public byte B { get; set; }
+        public List<MeshPoint3> Positions { get; } = new List<MeshPoint3>();
+        public List<int> TriangleIndices { get; } = new List<int>();
+    }
+
     public sealed class GridMeshData
     {
         public List<MeshPoint3> Positions { get; } = new List<MeshPoint3>();
         public List<int> TriangleIndices { get; } = new List<int>();
+        public List<GridMeshBucket> Buckets { get; } = new List<GridMeshBucket>();
         public List<MeshPoint3> WireframeSegments { get; } = new List<MeshPoint3>();
         public int TotalBlocks { get; set; }
         public int RenderedFaces { get; set; }
+        public int RenderedTriangles { get; set; }
+        public bool UsedFallbackHull { get; set; }
         public double BoundsX { get; set; }
         public double BoundsY { get; set; }
         public double BoundsZ { get; set; }

@@ -492,11 +492,21 @@
                         </TabItem>
 
                         <TabItem Header="3D Preview (Ctrl+3)">
-                            <helix:HelixViewport3D Background="#0D1118" ZoomExtentsWhenLoaded="True" ShowCoordinateSystem="True" ShowViewCube="True">
-                                <helix:DefaultLights />
-                                <helix:GridLinesVisual3D Width="220" Length="220" MinorDistance="5" MajorDistance="25" Thickness="0.12" Fill="#232B3A" />
-                                <ModelVisual3D Content="{Binding PreviewModel}" />
-                            </helix:HelixViewport3D>
+                            <Grid>
+                                <helix:HelixViewport3D Background="#0D1118" ZoomExtentsWhenLoaded="True" ShowCoordinateSystem="True" ShowViewCube="True">
+                                    <helix:DefaultLights />
+                                    <helix:GridLinesVisual3D Width="220" Length="220" MinorDistance="5" MajorDistance="25" Thickness="0.12" Fill="#232B3A" />
+                                    <ModelVisual3D Content="{Binding PreviewModel}" />
+                                </helix:HelixViewport3D>
+                                <Border Background="#CC151922" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Padding="8,5"
+                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Mode:" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" />
+                                        <ComboBox ItemsSource="{Binding PreviewModes}" SelectedItem="{Binding PreviewMode}" Width="125" Margin="0,0,10,0" />
+                                        <TextBlock Text="{Binding PreviewSummary}" Foreground="#E8EDF5" VerticalAlignment="Center" FontSize="12" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </TabItem>
 
                         <TabItem Header="Customizer (Ctrl+4)">
