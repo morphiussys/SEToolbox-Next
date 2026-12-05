@@ -533,54 +533,46 @@ namespace SEToolbox.Core.Kernel
 
             void EmitSlopePrism(float yFrontTop, float yBackTop, float yBottom)
             {
+                // SE local axes: -Z (Front) is the tall vertical face; +Z (Back) is the low/tip edge.
                 var bfl = new Vector3(-h, yBottom, -h);
                 var bfr = new Vector3(h, yBottom, -h);
                 var bbl = new Vector3(-h, yBottom, h);
                 var bbr = new Vector3(h, yBottom, h);
-                var tbl = new Vector3(-h, yBackTop, h);
-                var tbr = new Vector3(h, yBackTop, h);
+                var tfl = new Vector3(-h, yFrontTop, -h);
+                var tfr = new Vector3(h, yFrontTop, -h);
 
                 AddBoxQuad(bfl, bfr, bbr, bbl); // bottom (-Y)
-                AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
-
                 if (yFrontTop > yBottom + 0.001f)
-                {
-                    var tfl = new Vector3(-h, yFrontTop, -h);
-                    var tfr = new Vector3(h, yFrontTop, -h);
                     AddBoxQuad(bfl, tfl, tfr, bfr); // front (-Z)
-                    AddBoxQuad(tfl, tbl, tbr, tfr); // slope/top (+Y, -Z)
+
+                if (yBackTop > yBottom + 0.001f)
+                {
+                    var tbl = new Vector3(-h, yBackTop, h);
+                    var tbr = new Vector3(h, yBackTop, h);
+                    AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
+                    AddBoxQuad(tfl, tbl, tbr, tfr); // slope/top (+Y, +Z)
                     AddBoxQuad(bfl, bbl, tbl, tfl); // left (-X)
                     AddBoxQuad(bfr, tfr, tbr, bbr); // right (+X)
                 }
                 else
                 {
-                    AddBoxQuad(bfl, tbl, tbr, bfr); // slope (+Y, -Z)
-                    AddTri(bfl, bbl, tbl);          // left (-X)
-                    AddTri(bfr, tbr, bbr);          // right (+X)
+                    AddBoxQuad(tfl, bbl, bbr, tfr); // slope (+Y, +Z)
+                    AddTri(bfl, bbl, tfl);          // left (-X)
+                    AddTri(bfr, tfr, bbr);          // right (+X)
                 }
             }
 
-            void EmitCornerPyramid(float topY, bool mirrorX = false)
+            void EmitCornerPyramid(float topY)
             {
-                float sx = mirrorX ? -h : h;
-                var bfl = new Vector3(-sx, -h, -h);
-                var bfr = new Vector3(sx, -h, -h);
-                var bbr = new Vector3(sx, -h, h);
-                var tbr = new Vector3(sx, topY, h);
-                if (!mirrorX)
-                {
-                    AddTri(bfl, bfr, bbr); // bottom
-                    AddTri(bfl, tbr, bfr); // front-slope
-                    AddTri(bfr, tbr, bbr); // right
-                    AddTri(bfl, bbr, tbr); // diagonal-left
-                }
-                else
-                {
-                    AddTri(bfl, bbr, bfr);
-                    AddTri(bfl, bfr, tbr);
-                    AddTri(bfr, bbr, tbr);
-                    AddTri(bfl, tbr, bbr);
-                }
+                // Tall corner at (-h, topY, -h) tapering to (+h, -h, -h) and (-h, -h, +h).
+                var bfl = new Vector3(-h, -h, -h);
+                var bfr = new Vector3(h, -h, -h);
+                var bbl = new Vector3(-h, -h, h);
+                var tfl = new Vector3(-h, topY, -h);
+                AddTri(bfl, bfr, bbl); // bottom (-Y)
+                AddTri(bfl, tfl, bfr); // front (-Z)
+                AddTri(bfl, bbl, tfl); // left (-X)
+                AddTri(tfl, bbl, bfr); // diagonal slope (+X, +Y, +Z)
             }
 
             switch (topology)
@@ -589,7 +581,7 @@ namespace SEToolbox.Core.Kernel
                 case MyCubeTopology.RotatedSlope:
                 case MyCubeTopology.RoundedSlope:
                 case MyCubeTopology.RoundSlope:
-                    EmitSlopePrism(-h, h, -h);
+                    EmitSlopePrism(h, -h, -h);
                     return true;
 
                 case MyCubeTopology.Slope2Base:
@@ -597,18 +589,18 @@ namespace SEToolbox.Core.Kernel
                 case MyCubeTopology.SlopeTransitionBase:
                 case MyCubeTopology.SlopeTransitionBaseMirrored:
                 case MyCubeTopology.SlopeTransitionMirrored:
-                    EmitSlopePrism(0f, h, -h);
+                    EmitSlopePrism(h, 0f, -h);
                     return true;
 
                 case MyCubeTopology.Slope2Tip:
                 case MyCubeTopology.HalfSlopeBox:
                 case MyCubeTopology.SlopeTransitionTip:
                 case MyCubeTopology.SlopeTransitionTipMirrored:
-                    EmitSlopePrism(-h, 0f, -h);
+                    EmitSlopePrism(0f, -h, -h);
                     return true;
 
                 case MyCubeTopology.HalfSlopeInverted:
-                    EmitSlopePrism(0f, h, 0f);
+                    EmitSlopePrism(h, 0f, 0f);
                     return true;
 
                 case MyCubeTopology.HalfBox:
