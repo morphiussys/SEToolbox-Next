@@ -139,9 +139,10 @@ namespace SEToolbox.Core.Kernel
                             (uint)i1 < (uint)halfVerts.Length &&
                             (uint)i2 < (uint)halfVerts.Length)
                         {
+                            // Space Engineers .mwm uses DirectX CW winding; flip to WPF CCW outward winding.
                             indexList.Add(i0);
-                            indexList.Add(i1);
                             indexList.Add(i2);
+                            indexList.Add(i1);
                         }
                     }
                 }

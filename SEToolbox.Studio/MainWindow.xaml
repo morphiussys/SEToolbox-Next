@@ -493,9 +493,9 @@
 
                         <TabItem Header="3D Preview (Ctrl+3)">
                             <Grid>
-                                <helix:HelixViewport3D Background="#0D1118" ZoomExtentsWhenLoaded="True" ShowCoordinateSystem="True" ShowViewCube="True">
+                                <helix:HelixViewport3D Background="#0D1118" ModelUpDirection="0,1,0" ZoomExtentsWhenLoaded="True" ShowCoordinateSystem="True" ShowViewCube="True">
                                     <helix:DefaultLights />
-                                    <helix:GridLinesVisual3D Width="220" Length="220" MinorDistance="5" MajorDistance="25" Thickness="0.12" Fill="#232B3A" />
+                                    <helix:GridLinesVisual3D Normal="0,1,0" Width="220" Length="220" MinorDistance="5" MajorDistance="25" Thickness="0.12" Fill="#232B3A" />
                                     <ModelVisual3D Content="{Binding PreviewModel}" />
                                 </helix:HelixViewport3D>
                                 <Border Background="#CC151922" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Padding="8,5"

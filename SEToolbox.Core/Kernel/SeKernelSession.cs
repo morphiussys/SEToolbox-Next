@@ -354,8 +354,8 @@ namespace SEToolbox.Core.Kernel
                 var mesh = new GridMeshData { TotalBlocks = grid.CubeBlocks.Count };
                 float cellSize = grid.GridSizeEnum == MyCubeSize.Large ? 2.5f : 0.5f;
 
-                var occupied = new HashSet<Vector3I>();
-                var blockEntries = new List<(MyObjectBuilder_CubeBlock Block, Sandbox.Definitions.MyCubeBlockDefinition Def, Matrix Orientation, Vector3I AbsSize)>(grid.CubeBlocks.Count);
+                var opaqueOccupied = new HashSet<Vector3I>();
+                var blockEntries = new List<(MyObjectBuilder_CubeBlock Block, Sandbox.Definitions.MyCubeBlockDefinition Def, Matrix Orientation, Vector3I AbsSize, bool IsOpaqueCube)>(grid.CubeBlocks.Count);
 
                 int minX = int.MaxValue, minY = int.MaxValue, minZ = int.MaxValue;
                 int maxX = int.MinValue, maxY = int.MinValue, maxZ = int.MinValue;
@@ -370,7 +370,8 @@ namespace SEToolbox.Core.Kernel
                     var rawSize = def?.Size ?? Vector3I.One;
                     Vector3I.TransformNormal(ref rawSize, ref rotMatrix, out var rotated);
                     var absSize = new Vector3I(Math.Max(1, Math.Abs(rotated.X)), Math.Max(1, Math.Abs(rotated.Y)), Math.Max(1, Math.Abs(rotated.Z)));
-                    blockEntries.Add((b, def, rotMatrix, absSize));
+                    bool isOpaque = IsFullArmorCube(def);
+                    blockEntries.Add((b, def, rotMatrix, absSize, isOpaque));
 
                     var bMin = (Vector3I)b.Min;
                     var bMax = bMin + absSize - Vector3I.One;
@@ -381,10 +382,13 @@ namespace SEToolbox.Core.Kernel
                     if (bMax.Y > maxY) maxY = bMax.Y;
                     if (bMax.Z > maxZ) maxZ = bMax.Z;
 
-                    for (int x = bMin.X; x <= bMax.X; x++)
-                        for (int y = bMin.Y; y <= bMax.Y; y++)
-                            for (int z = bMin.Z; z <= bMax.Z; z++)
-                                occupied.Add(new Vector3I(x, y, z));
+                    if (isOpaque)
+                    {
+                        for (int x = bMin.X; x <= bMax.X; x++)
+                            for (int y = bMin.Y; y <= bMax.Y; y++)
+                                for (int z = bMin.Z; z <= bMax.Z; z++)
+                                    opaqueOccupied.Add(new Vector3I(x, y, z));
+                    }
                 }
 
                 var center = new Vector3((minX + maxX) * 0.5f * cellSize, (minY + maxY) * 0.5f * cellSize, (minZ + maxZ) * 0.5f * cellSize);
@@ -411,9 +415,9 @@ namespace SEToolbox.Core.Kernel
                     }
 
                     bool useMwm = mode != GridPreviewMode.FastCubes &&
-                                  !(mode == GridPreviewMode.SmartHybrid && IsFullArmorCube(def));
+                                  !(mode == GridPreviewMode.SmartHybrid && entry.IsOpaqueCube);
 
-                    bool enclosed = useMwm && IsCompletelyEnclosed(occupied, bMin, entry.AbsSize);
+                    bool enclosed = useMwm && IsCompletelyEnclosed(opaqueOccupied, bMin, entry.AbsSize);
                     if (enclosed)
                         continue;
 
@@ -464,12 +468,12 @@ namespace SEToolbox.Core.Kernel
                                     float cx = x * cellSize - center.X;
                                     float cy = y * cellSize - center.Y;
                                     float cz = z * cellSize - center.Z;
-                                    if (!occupied.Contains(new Vector3I(x + 1, y, z))) AddBucketQuad(bucket, mesh, cx + half, cy, cz, 1, 0, 0, half);
-                                    if (!occupied.Contains(new Vector3I(x - 1, y, z))) AddBucketQuad(bucket, mesh, cx - half, cy, cz, -1, 0, 0, half);
-                                    if (!occupied.Contains(new Vector3I(x, y + 1, z))) AddBucketQuad(bucket, mesh, cx, cy + half, cz, 0, 1, 0, half);
-                                    if (!occupied.Contains(new Vector3I(x, y - 1, z))) AddBucketQuad(bucket, mesh, cx, cy - half, cz, 0, -1, 0, half);
-                                    if (!occupied.Contains(new Vector3I(x, y, z + 1))) AddBucketQuad(bucket, mesh, cx, cy, cz + half, 0, 0, 1, half);
-                                    if (!occupied.Contains(new Vector3I(x, y, z - 1))) AddBucketQuad(bucket, mesh, cx, cy, cz - half, 0, 0, -1, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x + 1, y, z))) AddBucketQuad(bucket, mesh, cx + half, cy, cz, 1, 0, 0, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x - 1, y, z))) AddBucketQuad(bucket, mesh, cx - half, cy, cz, -1, 0, 0, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x, y + 1, z))) AddBucketQuad(bucket, mesh, cx, cy + half, cz, 0, 1, 0, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x, y - 1, z))) AddBucketQuad(bucket, mesh, cx, cy - half, cz, 0, -1, 0, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x, y, z + 1))) AddBucketQuad(bucket, mesh, cx, cy, cz + half, 0, 0, 1, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x, y, z - 1))) AddBucketQuad(bucket, mesh, cx, cy, cz - half, 0, 0, -1, half);
                                 }
                             }
                         }
@@ -529,7 +533,7 @@ namespace SEToolbox.Core.Kernel
 
             if (topology == MyCubeTopology.Slope)
             {
-                // Wedge: bottom (-Y), back (+Z), slope from (-Y,-Z) up to (+Y,+Z)
+                // Wedge: bottom (-Y), back (+Z), slope from (-Y,-Z) up to (+Y,+Z) (CCW outward)
                 var bfl = new Vector3(-h, -h, -h);
                 var bfr = new Vector3(h, -h, -h);
                 var bbl = new Vector3(-h, -h, h);
@@ -537,11 +541,11 @@ namespace SEToolbox.Core.Kernel
                 var tbl = new Vector3(-h, h, h);
                 var tbr = new Vector3(h, h, h);
 
-                AddBoxQuad(bfl, bbl, bbr, bfr); // bottom
-                AddBoxQuad(bbl, tbl, tbr, bbr); // back
-                AddBoxQuad(bfl, bfr, tbr, tbl); // slope
-                AddTri(bfl, tbl, bbl);          // left tri
-                AddTri(bfr, bbr, tbr);          // right tri
+                AddBoxQuad(bfl, bfr, bbr, bbl); // bottom (-Y)
+                AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
+                AddBoxQuad(bfl, tbl, tbr, bfr); // slope (+Y, -Z)
+                AddTri(bfl, bbl, tbl);          // left (-X)
+                AddTri(bfr, tbr, bbr);          // right (+X)
                 return true;
             }
 
@@ -556,12 +560,12 @@ namespace SEToolbox.Core.Kernel
                 var tbl = new Vector3(-h, 0, h);
                 var tbr = new Vector3(h, 0, h);
 
-                AddBoxQuad(bfl, bbl, bbr, bfr); // bottom
-                AddBoxQuad(tfl, tfr, tbr, tbl); // top
-                AddBoxQuad(bfl, bfr, tfr, tfl); // front
-                AddBoxQuad(bbr, bbl, tbl, tbr); // back
-                AddBoxQuad(bbl, bfl, tfl, tbl); // left
-                AddBoxQuad(bfr, bbr, tbr, tfr); // right
+                AddBoxQuad(bfl, bfr, bbr, bbl); // bottom (-Y)
+                AddBoxQuad(tfl, tbl, tbr, tfr); // top (+Y)
+                AddBoxQuad(bfl, tfl, tfr, bfr); // front (-Z)
+                AddBoxQuad(bbl, bbr, tbr, tbl); // back (+Z)
+                AddBoxQuad(bfl, bbl, tbl, tfl); // left (-X)
+                AddBoxQuad(bfr, tfr, tbr, bbr); // right (+X)
                 return true;
             }
 
@@ -571,10 +575,10 @@ namespace SEToolbox.Core.Kernel
                 var bfr = new Vector3(h, -h, -h);
                 var bbr = new Vector3(h, -h, h);
                 var tbr = new Vector3(h, h, h);
-                AddTri(bfl, bbr, bfr); // bottom
-                AddTri(bfl, bfr, tbr); // front-slope
-                AddTri(bfr, bbr, tbr); // right
-                AddTri(bfl, tbr, bbr); // diagonal-left
+                AddTri(bfl, bfr, bbr); // bottom (-Y)
+                AddTri(bfl, tbr, bfr); // front-slope (+Y, -Z)
+                AddTri(bfr, tbr, bbr); // right (+X)
+                AddTri(bfl, bbr, tbr); // diagonal-left (-X, +Z)
                 return true;
             }
 
