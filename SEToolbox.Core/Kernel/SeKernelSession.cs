@@ -54,6 +54,15 @@ namespace SEToolbox.Core.Kernel
                             sbcFiles.Add(candidate);
                     }
                 }
+
+                var cachePath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "SEToolbox",
+                    "world-cache.tsv");
+                var cachedEntries = LoadWorldScanCache(cachePath);
+                bool cacheDirty = false;
+                var updatedCache = new ConcurrentDictionary<string, (long Ticks, long Size, string Name, string GameMode, string SectorPath)>(StringComparer.OrdinalIgnoreCase);
+
                 Parallel.ForEach(sbcFiles, new ParallelOptions { CancellationToken = ct }, sbcPath =>
                 {
                     try
@@ -61,9 +70,31 @@ namespace SEToolbox.Core.Kernel
                         var dir = Path.GetDirectoryName(sbcPath);
                         if (string.IsNullOrEmpty(dir)) return;
 
+                        var fi = new FileInfo(sbcPath);
+                        long ticks = fi.LastWriteTimeUtc.Ticks;
+                        long size = fi.Length;
+
+                        if (cachedEntries.TryGetValue(sbcPath, out var cached) &&
+                            cached.Ticks == ticks && cached.Size == size &&
+                            !string.IsNullOrEmpty(cached.SectorPath) && File.Exists(cached.SectorPath))
+                        {
+                            updatedCache[sbcPath] = cached;
+                            results.Add(new WorldInfo
+                            {
+                                Name = cached.Name,
+                                DirectoryPath = dir,
+                                SandboxPath = sbcPath,
+                                SectorPath = cached.SectorPath,
+                                LastSavedUtc = new DateTime(ticks, DateTimeKind.Utc),
+                                GameMode = cached.GameMode
+                            });
+                            return;
+                        }
+
                         var sectorPath = Path.Combine(dir, "SANDBOX_0_0_0_.sbs");
                         var binSectorPath = Path.Combine(dir, "SANDBOX_0_0_0_.sbsB5");
-                        if (!File.Exists(sectorPath) && !File.Exists(binSectorPath))
+                        var resolvedSector = File.Exists(sectorPath) ? sectorPath : (File.Exists(binSectorPath) ? binSectorPath : null);
+                        if (resolvedSector == null)
                             return;
 
                         string name = Path.GetFileName(dir);
@@ -75,13 +106,15 @@ namespace SEToolbox.Core.Kernel
                             gameMode = cp.Settings?.GameMode.ToString() ?? "Survival";
                         }
 
+                        cacheDirty = true;
+                        updatedCache[sbcPath] = (ticks, size, name, gameMode, resolvedSector);
                         results.Add(new WorldInfo
                         {
                             Name = name,
                             DirectoryPath = dir,
                             SandboxPath = sbcPath,
-                            SectorPath = File.Exists(sectorPath) ? sectorPath : binSectorPath,
-                            LastSavedUtc = File.GetLastWriteTimeUtc(sbcPath),
+                            SectorPath = resolvedSector,
+                            LastSavedUtc = new DateTime(ticks, DateTimeKind.Utc),
                             GameMode = gameMode
                         });
                     }
@@ -91,9 +124,54 @@ namespace SEToolbox.Core.Kernel
                     }
                 });
 
+                if (cacheDirty || updatedCache.Count != cachedEntries.Count)
+                    SaveWorldScanCache(cachePath, updatedCache);
+
                 return results.OrderByDescending(w => w.LastSavedUtc).ToList();
             }, ct);
         }
+
+        private static Dictionary<string, (long Ticks, long Size, string Name, string GameMode, string SectorPath)> LoadWorldScanCache(string cachePath)
+        {
+            var dict = new Dictionary<string, (long, long, string, string, string)>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!File.Exists(cachePath)) return dict;
+                foreach (var line in File.ReadAllLines(cachePath))
+                {
+                    var parts = line.Split('\t');
+                    if (parts.Length >= 6 &&
+                        long.TryParse(parts[1], out long ticks) &&
+                        long.TryParse(parts[2], out long size))
+                    {
+                        dict[parts[0]] = (ticks, size, parts[3], parts[4], parts[5]);
+                    }
+                }
+            }
+            catch { }
+            return dict;
+        }
+
+        private static void SaveWorldScanCache(string cachePath, ConcurrentDictionary<string, (long Ticks, long Size, string Name, string GameMode, string SectorPath)> entries)
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(cachePath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                var lines = entries.Select(kv => string.Join("\t",
+                    SanitizeCacheField(kv.Key),
+                    kv.Value.Ticks.ToString(),
+                    kv.Value.Size.ToString(),
+                    SanitizeCacheField(kv.Value.Name),
+                    SanitizeCacheField(kv.Value.GameMode),
+                    SanitizeCacheField(kv.Value.SectorPath)));
+                File.WriteAllLines(cachePath, lines);
+            }
+            catch { }
+        }
+
+        private static string SanitizeCacheField(string value) =>
+            (value ?? string.Empty).Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
 
         public WorldInfo CreateWorldInfoFromSandbox(string sandboxSbcPath)
         {
@@ -338,7 +416,10 @@ namespace SEToolbox.Core.Kernel
             }, ct);
         }
 
-        public Task<GridMeshData> BuildGridMeshDataAsync(long entityId, CancellationToken ct = default)
+        public Task<GridMeshData> BuildGridMeshDataAsync(long entityId, CancellationToken ct = default) =>
+            BuildGridMeshDataAsync(entityId, GridPreviewMode.SmartHybrid, 250000, ct);
+
+        public Task<GridMeshData> BuildGridMeshDataAsync(long entityId, GridPreviewMode mode, int maxTriangles = 250000, CancellationToken ct = default)
         {
             return Task.Run(() =>
             {
@@ -346,23 +427,46 @@ namespace SEToolbox.Core.Kernel
                 if (grid?.CubeBlocks == null || grid.CubeBlocks.Count == 0)
                     return new GridMeshData();
 
+                SeKernelHost.LoadDefinitions();
+
                 var mesh = new GridMeshData { TotalBlocks = grid.CubeBlocks.Count };
                 float cellSize = grid.GridSizeEnum == MyCubeSize.Large ? 2.5f : 0.5f;
 
-                var occupied = new HashSet<Vector3I>();
+                var opaqueOccupied = new HashSet<Vector3I>();
+                var blockEntries = new List<(MyObjectBuilder_CubeBlock Block, Sandbox.Definitions.MyCubeBlockDefinition Def, Matrix Orientation, Vector3I AbsSize, bool IsOpaqueCube)>(grid.CubeBlocks.Count);
+
                 int minX = int.MaxValue, minY = int.MaxValue, minZ = int.MaxValue;
                 int maxX = int.MinValue, maxY = int.MinValue, maxZ = int.MinValue;
 
                 foreach (var b in grid.CubeBlocks)
                 {
-                    var p = (Vector3I)b.Min;
-                    occupied.Add(p);
-                    if (p.X < minX) minX = p.X;
-                    if (p.Y < minY) minY = p.Y;
-                    if (p.Z < minZ) minZ = p.Z;
-                    if (p.X > maxX) maxX = p.X;
-                    if (p.Y > maxY) maxY = p.Y;
-                    if (p.Z > maxZ) maxZ = p.Z;
+                    ct.ThrowIfCancellationRequested();
+                    var def = SpaceEngineersApi.GetCubeDefinition(b.TypeId, grid.GridSizeEnum, b.SubtypeName);
+                    MyBlockOrientation orient = b.BlockOrientation;
+                    orient.GetMatrix(out Matrix rotMatrix);
+
+                    var rawSize = def?.Size ?? Vector3I.One;
+                    Vector3I.TransformNormal(ref rawSize, ref rotMatrix, out var rotated);
+                    var absSize = new Vector3I(Math.Max(1, Math.Abs(rotated.X)), Math.Max(1, Math.Abs(rotated.Y)), Math.Max(1, Math.Abs(rotated.Z)));
+                    bool isOpaque = IsFullArmorCube(def);
+                    blockEntries.Add((b, def, rotMatrix, absSize, isOpaque));
+
+                    var bMin = (Vector3I)b.Min;
+                    var bMax = bMin + absSize - Vector3I.One;
+                    if (bMin.X < minX) minX = bMin.X;
+                    if (bMin.Y < minY) minY = bMin.Y;
+                    if (bMin.Z < minZ) minZ = bMin.Z;
+                    if (bMax.X > maxX) maxX = bMax.X;
+                    if (bMax.Y > maxY) maxY = bMax.Y;
+                    if (bMax.Z > maxZ) maxZ = bMax.Z;
+
+                    if (isOpaque)
+                    {
+                        for (int x = bMin.X; x <= bMax.X; x++)
+                            for (int y = bMin.Y; y <= bMax.Y; y++)
+                                for (int z = bMin.Z; z <= bMax.Z; z++)
+                                    opaqueOccupied.Add(new Vector3I(x, y, z));
+                    }
                 }
 
                 var center = new Vector3((minX + maxX) * 0.5f * cellSize, (minY + maxY) * 0.5f * cellSize, (minZ + maxZ) * 0.5f * cellSize);
@@ -370,79 +474,366 @@ namespace SEToolbox.Core.Kernel
                 mesh.BoundsY = (maxY - minY + 1) * cellSize;
                 mesh.BoundsZ = (maxZ - minZ + 1) * cellSize;
 
+                var bucketMap = new Dictionary<int, GridMeshBucket>();
                 float half = cellSize * 0.5f;
-                foreach (var p in occupied)
+
+                foreach (var entry in blockEntries)
                 {
                     ct.ThrowIfCancellationRequested();
-                    float cx = p.X * cellSize - center.X;
-                    float cy = p.Y * cellSize - center.Y;
-                    float cz = p.Z * cellSize - center.Z;
+                    var b = entry.Block;
+                    var def = entry.Def;
+                    var bMin = (Vector3I)b.Min;
 
-                    if (!occupied.Contains(new Vector3I(p.X + 1, p.Y, p.Z))) AddQuad(mesh, cx + half, cy, cz, 1, 0, 0, half);
-                    if (!occupied.Contains(new Vector3I(p.X - 1, p.Y, p.Z))) AddQuad(mesh, cx - half, cy, cz, -1, 0, 0, half);
-                    if (!occupied.Contains(new Vector3I(p.X, p.Y + 1, p.Z))) AddQuad(mesh, cx, cy + half, cz, 0, 1, 0, half);
-                    if (!occupied.Contains(new Vector3I(p.X, p.Y - 1, p.Z))) AddQuad(mesh, cx, cy - half, cz, 0, -1, 0, half);
-                    if (!occupied.Contains(new Vector3I(p.X, p.Y, p.Z + 1))) AddQuad(mesh, cx, cy, cz + half, 0, 0, 1, half);
-                    if (!occupied.Contains(new Vector3I(p.X, p.Y, p.Z - 1))) AddQuad(mesh, cx, cy, cz - half, 0, 0, -1, half);
+                    var rgb = SeHsvToRgb(b.ColorMaskHSV);
+                    int colorKey = (rgb.R << 16) | (rgb.G << 8) | rgb.B;
+                    if (!bucketMap.TryGetValue(colorKey, out var bucket))
+                    {
+                        bucket = new GridMeshBucket { R = rgb.R, G = rgb.G, B = rgb.B };
+                        bucketMap[colorKey] = bucket;
+                    }
+
+                    bool useMwm = mode != GridPreviewMode.FastCubes &&
+                                  !(mode == GridPreviewMode.SmartHybrid && entry.IsOpaqueCube);
+
+                    bool enclosed = useMwm && IsCompletelyEnclosed(opaqueOccupied, bMin, entry.AbsSize);
+                    if (enclosed)
+                        continue;
+
+                    CachedMwmMesh mwm = null;
+                    if (useMwm)
+                    {
+                        var modelPath = ResolveBlockModelPath(def);
+                        if (!string.IsNullOrWhiteSpace(modelPath))
+                        {
+                            mwm = SeMwmMeshCache.GetOrLoad(modelPath);
+                            if (mwm != null && mode == GridPreviewMode.SmartHybrid && mesh.RenderedTriangles + mwm.TriangleCount > maxTriangles)
+                            {
+                                mesh.UsedFallbackHull = true;
+                                mwm = null;
+                            }
+                        }
+                    }
+
+                    if (mwm != null)
+                    {
+                        var blockCenter = new Vector3(
+                            (bMin.X + (entry.AbsSize.X - 1) * 0.5f) * cellSize - center.X,
+                            (bMin.Y + (entry.AbsSize.Y - 1) * 0.5f) * cellSize - center.Y,
+                            (bMin.Z + (entry.AbsSize.Z - 1) * 0.5f) * cellSize - center.Z);
+
+                        int baseIdx = bucket.Positions.Count;
+                        var rot = entry.Orientation;
+                        for (int i = 0; i < mwm.Positions.Length; i++)
+                        {
+                            var v = Vector3.Transform(mwm.Positions[i], rot) + blockCenter;
+                            bucket.Positions.Add(new MeshPoint3(v.X, v.Y, v.Z));
+                        }
+                        for (int i = 0; i < mwm.Indices.Length; i++)
+                            bucket.TriangleIndices.Add(baseIdx + mwm.Indices[i]);
+
+                        mesh.RenderedTriangles += mwm.TriangleCount;
+                        mesh.RenderedFaces += mwm.TriangleCount;
+                    }
+                    else
+                    {
+                        var bMax = bMin + entry.AbsSize - Vector3I.One;
+                        for (int x = bMin.X; x <= bMax.X; x++)
+                        {
+                            for (int y = bMin.Y; y <= bMax.Y; y++)
+                            {
+                                for (int z = bMin.Z; z <= bMax.Z; z++)
+                                {
+                                    float cx = x * cellSize - center.X;
+                                    float cy = y * cellSize - center.Y;
+                                    float cz = z * cellSize - center.Z;
+                                    if (!opaqueOccupied.Contains(new Vector3I(x + 1, y, z))) AddBucketQuad(bucket, mesh, cx + half, cy, cz, 1, 0, 0, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x - 1, y, z))) AddBucketQuad(bucket, mesh, cx - half, cy, cz, -1, 0, 0, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x, y + 1, z))) AddBucketQuad(bucket, mesh, cx, cy + half, cz, 0, 1, 0, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x, y - 1, z))) AddBucketQuad(bucket, mesh, cx, cy - half, cz, 0, -1, 0, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x, y, z + 1))) AddBucketQuad(bucket, mesh, cx, cy, cz + half, 0, 0, 1, half);
+                                    if (!opaqueOccupied.Contains(new Vector3I(x, y, z - 1))) AddBucketQuad(bucket, mesh, cx, cy, cz - half, 0, 0, -1, half);
+                                }
+                            }
+                        }
+                    }
                 }
 
+                mesh.Buckets.AddRange(bucketMap.Values.Where(bk => bk.TriangleIndices.Count > 0));
                 return mesh;
             }, ct);
         }
 
-        private static void AddQuad(GridMeshData mesh, float x, float y, float z, int nx, int ny, int nz, float h)
+        public Task<GridMeshData> BuildPlanetMeshDataAsync(long entityId, CancellationToken ct = default)
         {
-            int idx = mesh.Positions.Count;
+            return Task.Run(() =>
+            {
+                var planet = FindEntity(entityId) as MyObjectBuilder_Planet;
+                if (planet == null)
+                    return new GridMeshData();
+
+                const int steps = 28;
+                const float displayRadius = 55f;
+                const float heightScale = 0.10f;
+
+                var palette = GetPlanetPalette(planet.PlanetGenerator);
+                var buckets = new GridMeshBucket[palette.Length];
+                for (int i = 0; i < palette.Length; i++)
+                    buckets[i] = new GridMeshBucket { R = palette[i].R, G = palette[i].G, B = palette[i].B };
+
+                var mesh = new GridMeshData
+                {
+                    BoundsX = displayRadius * 2.1,
+                    BoundsY = displayRadius * 2.1,
+                    BoundsZ = displayRadius * 2.1
+                };
+
+                var faces = new (string Name, Vector3 Normal, Vector3 AxisU, Vector3 AxisV)[]
+                {
+                    ("front", Vector3.Forward,  Vector3.Right,    Vector3.Up),
+                    ("back",  Vector3.Backward, Vector3.Left,     Vector3.Up),
+                    ("left",  Vector3.Left,     Vector3.Forward,  Vector3.Up),
+                    ("right", Vector3.Right,    Vector3.Backward, Vector3.Up),
+                    ("up",    Vector3.Up,       Vector3.Right,    Vector3.Forward),
+                    ("down",  Vector3.Down,     Vector3.Right,    Vector3.Backward)
+                };
+
+                string genDir = null;
+                if (!string.IsNullOrWhiteSpace(planet.PlanetGenerator) && !string.IsNullOrWhiteSpace(SeKernelHost.ContentPath))
+                {
+                    var root = Path.GetFullPath(Path.Combine(SeKernelHost.ContentPath, "Data", "PlanetDataFiles"));
+                    var candidate = Path.GetFullPath(Path.Combine(root, planet.PlanetGenerator));
+                    if (candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase) && Directory.Exists(candidate))
+                        genDir = candidate;
+                }
+
+                var gridVerts = new Vector3[steps + 1, steps + 1];
+                var gridHeights = new float[steps + 1, steps + 1];
+
+                foreach (var face in faces)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    System.Drawing.Bitmap bmp = null;
+                    try
+                    {
+                        if (genDir != null)
+                        {
+                            var pngPath = Path.Combine(genDir, face.Name + ".png");
+                            if (File.Exists(pngPath))
+                                bmp = new System.Drawing.Bitmap(pngPath);
+                        }
+
+                        int bw = bmp?.Width ?? 0;
+                        int bh = bmp?.Height ?? 0;
+
+                        for (int iv = 0; iv <= steps; iv++)
+                        {
+                            float vFrac = (float)iv / steps;
+                            float vCoord = vFrac * 2f - 1f;
+                            for (int iu = 0; iu <= steps; iu++)
+                            {
+                                float uFrac = (float)iu / steps;
+                                float uCoord = uFrac * 2f - 1f;
+
+                                Vector3 dir = Vector3.Normalize(face.Normal + face.AxisU * uCoord + face.AxisV * vCoord);
+                                float hVal = 0.5f;
+                                if (bmp != null && bw > 1 && bh > 1)
+                                {
+                                    int px = Math.Min(bw - 1, Math.Max(0, (int)(uFrac * (bw - 1))));
+                                    int py = Math.Min(bh - 1, Math.Max(0, (int)((1f - vFrac) * (bh - 1))));
+                                    hVal = bmp.GetPixel(px, py).R / 255f;
+                                }
+                                else
+                                {
+                                    // Smooth procedural fallback variation for custom/modded planets
+                                    hVal = 0.5f + 0.25f * (float)(Math.Sin(dir.X * 5.0) * Math.Cos(dir.Y * 5.0) * Math.Sin(dir.Z * 5.0));
+                                }
+
+                                gridHeights[iu, iv] = hVal;
+                                gridVerts[iu, iv] = dir * (displayRadius * (1f + heightScale * (hVal - 0.5f)));
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        bmp?.Dispose();
+                    }
+
+                    bool outward = Vector3.Dot(Vector3.Cross(face.AxisU, face.AxisV), face.Normal) > 0f;
+                    for (int iv = 0; iv < steps; iv++)
+                    {
+                        for (int iu = 0; iu < steps; iu++)
+                        {
+                            float avgH = (gridHeights[iu, iv] + gridHeights[iu + 1, iv] + gridHeights[iu + 1, iv + 1] + gridHeights[iu, iv + 1]) * 0.25f;
+                            int band = Math.Min(buckets.Length - 1, Math.Max(0, (int)(avgH * buckets.Length)));
+                            var bucket = buckets[band];
+
+                            var v00 = gridVerts[iu, iv];
+                            var v10 = gridVerts[iu + 1, iv];
+                            var v11 = gridVerts[iu + 1, iv + 1];
+                            var v01 = gridVerts[iu, iv + 1];
+
+                            int idx = bucket.Positions.Count;
+                            bucket.Positions.Add(new MeshPoint3(v00.X, v00.Y, v00.Z));
+                            bucket.Positions.Add(new MeshPoint3(v10.X, v10.Y, v10.Z));
+                            bucket.Positions.Add(new MeshPoint3(v11.X, v11.Y, v11.Z));
+                            bucket.Positions.Add(new MeshPoint3(v01.X, v01.Y, v01.Z));
+
+                            // Guarantee CCW outward winding on all 6 cube-sphere faces
+                            if (outward)
+                            {
+                                bucket.TriangleIndices.Add(idx);
+                                bucket.TriangleIndices.Add(idx + 1);
+                                bucket.TriangleIndices.Add(idx + 2);
+                                bucket.TriangleIndices.Add(idx);
+                                bucket.TriangleIndices.Add(idx + 2);
+                                bucket.TriangleIndices.Add(idx + 3);
+                            }
+                            else
+                            {
+                                bucket.TriangleIndices.Add(idx);
+                                bucket.TriangleIndices.Add(idx + 2);
+                                bucket.TriangleIndices.Add(idx + 1);
+                                bucket.TriangleIndices.Add(idx);
+                                bucket.TriangleIndices.Add(idx + 3);
+                                bucket.TriangleIndices.Add(idx + 2);
+                            }
+
+                            mesh.RenderedTriangles += 2;
+                            mesh.RenderedFaces += 2;
+                        }
+                    }
+                }
+
+                mesh.Buckets.AddRange(buckets.Where(b => b.TriangleIndices.Count > 0));
+                return mesh;
+            }, ct);
+        }
+
+        private static (byte R, byte G, byte B)[] GetPlanetPalette(string generator)
+        {
+            var g = generator ?? string.Empty;
+            if (g.IndexOf("Mars", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (112, 45, 28), (146, 62, 36), (176, 86, 48), (196, 118, 72), (218, 165, 128), (235, 224, 214) };
+            if (g.IndexOf("Pertam", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (118, 86, 56), (156, 118, 74), (194, 152, 98), (214, 178, 120), (172, 146, 112), (222, 204, 174) };
+            if (g.IndexOf("Alien", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (42, 72, 88), (64, 108, 92), (108, 74, 118), (146, 98, 134), (182, 138, 112), (218, 206, 222) };
+            if (g.IndexOf("Triton", StringComparison.OrdinalIgnoreCase) >= 0 || g.IndexOf("Europa", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (72, 104, 138), (112, 148, 182), (158, 188, 212), (196, 216, 232), (224, 236, 245), (242, 248, 252) };
+            if (g.IndexOf("Titan", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (92, 102, 78), (132, 138, 96), (168, 158, 108), (194, 174, 122), (210, 194, 156), (228, 220, 198) };
+            if (g.IndexOf("Moon", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new (byte, byte, byte)[] { (82, 86, 92), (108, 112, 118), (136, 140, 146), (164, 168, 174), (192, 196, 200), (218, 220, 224) };
+            // EarthLike / default
+            return new (byte, byte, byte)[] { (34, 86, 148), (62, 122, 92), (88, 142, 76), (132, 126, 96), (162, 156, 146), (236, 240, 245) };
+        }
+
+        private static bool IsFullArmorCube(Sandbox.Definitions.MyCubeBlockDefinition def)
+        {
+            return def != null &&
+                   def.Size == Vector3I.One &&
+                   def.CubeDefinition != null &&
+                   def.CubeDefinition.CubeTopology == MyCubeTopology.Box;
+        }
+
+        private static string ResolveBlockModelPath(Sandbox.Definitions.MyCubeBlockDefinition def)
+        {
+            if (def == null)
+                return null;
+            if (!string.IsNullOrWhiteSpace(def.Model))
+                return def.Model;
+            if (def.BuildProgressModels != null && def.BuildProgressModels.Length > 0)
+                return def.BuildProgressModels[def.BuildProgressModels.Length - 1]?.File;
+            return null;
+        }
+
+        private static bool IsCompletelyEnclosed(HashSet<Vector3I> occupied, Vector3I bMin, Vector3I absSize)
+        {
+            var bMax = bMin + absSize - Vector3I.One;
+            for (int x = bMin.X; x <= bMax.X; x++)
+            {
+                for (int y = bMin.Y; y <= bMax.Y; y++)
+                {
+                    if (!occupied.Contains(new Vector3I(x, y, bMin.Z - 1)) ||
+                        !occupied.Contains(new Vector3I(x, y, bMax.Z + 1)))
+                        return false;
+                }
+            }
+            for (int x = bMin.X; x <= bMax.X; x++)
+            {
+                for (int z = bMin.Z; z <= bMax.Z; z++)
+                {
+                    if (!occupied.Contains(new Vector3I(x, bMin.Y - 1, z)) ||
+                        !occupied.Contains(new Vector3I(x, bMax.Y + 1, z)))
+                        return false;
+                }
+            }
+            for (int y = bMin.Y; y <= bMax.Y; y++)
+            {
+                for (int z = bMin.Z; z <= bMax.Z; z++)
+                {
+                    if (!occupied.Contains(new Vector3I(bMin.X - 1, y, z)) ||
+                        !occupied.Contains(new Vector3I(bMax.X + 1, y, z)))
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        private static void AddBucketQuad(GridMeshBucket bucket, GridMeshData mesh, float x, float y, float z, int nx, int ny, int nz, float h)
+        {
+            int idx = bucket.Positions.Count;
             if (nx > 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z + h));
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z - h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z - h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z + h));
+                bucket.Positions.Add(new MeshPoint3(x, y - h, z + h));
+                bucket.Positions.Add(new MeshPoint3(x, y - h, z - h));
+                bucket.Positions.Add(new MeshPoint3(x, y + h, z - h));
+                bucket.Positions.Add(new MeshPoint3(x, y + h, z + h));
             }
             else if (nx < 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z - h));
-                mesh.Positions.Add(new MeshPoint3(x, y - h, z + h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z + h));
-                mesh.Positions.Add(new MeshPoint3(x, y + h, z - h));
+                bucket.Positions.Add(new MeshPoint3(x, y - h, z - h));
+                bucket.Positions.Add(new MeshPoint3(x, y - h, z + h));
+                bucket.Positions.Add(new MeshPoint3(x, y + h, z + h));
+                bucket.Positions.Add(new MeshPoint3(x, y + h, z - h));
             }
             else if (ny > 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x - h, y, z + h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z + h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z - h));
-                mesh.Positions.Add(new MeshPoint3(x - h, y, z - h));
+                bucket.Positions.Add(new MeshPoint3(x - h, y, z + h));
+                bucket.Positions.Add(new MeshPoint3(x + h, y, z + h));
+                bucket.Positions.Add(new MeshPoint3(x + h, y, z - h));
+                bucket.Positions.Add(new MeshPoint3(x - h, y, z - h));
             }
             else if (ny < 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x - h, y, z - h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z - h));
-                mesh.Positions.Add(new MeshPoint3(x + h, y, z + h));
-                mesh.Positions.Add(new MeshPoint3(x - h, y, z + h));
+                bucket.Positions.Add(new MeshPoint3(x - h, y, z - h));
+                bucket.Positions.Add(new MeshPoint3(x + h, y, z - h));
+                bucket.Positions.Add(new MeshPoint3(x + h, y, z + h));
+                bucket.Positions.Add(new MeshPoint3(x - h, y, z + h));
             }
             else if (nz > 0)
             {
-                mesh.Positions.Add(new MeshPoint3(x - h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x + h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x + h, y + h, z));
-                mesh.Positions.Add(new MeshPoint3(x - h, y + h, z));
+                bucket.Positions.Add(new MeshPoint3(x - h, y - h, z));
+                bucket.Positions.Add(new MeshPoint3(x + h, y - h, z));
+                bucket.Positions.Add(new MeshPoint3(x + h, y + h, z));
+                bucket.Positions.Add(new MeshPoint3(x - h, y + h, z));
             }
             else
             {
-                mesh.Positions.Add(new MeshPoint3(x + h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x - h, y - h, z));
-                mesh.Positions.Add(new MeshPoint3(x - h, y + h, z));
-                mesh.Positions.Add(new MeshPoint3(x + h, y + h, z));
+                bucket.Positions.Add(new MeshPoint3(x + h, y - h, z));
+                bucket.Positions.Add(new MeshPoint3(x - h, y - h, z));
+                bucket.Positions.Add(new MeshPoint3(x - h, y + h, z));
+                bucket.Positions.Add(new MeshPoint3(x + h, y + h, z));
             }
 
-            mesh.TriangleIndices.Add(idx);
-            mesh.TriangleIndices.Add(idx + 1);
-            mesh.TriangleIndices.Add(idx + 2);
-            mesh.TriangleIndices.Add(idx);
-            mesh.TriangleIndices.Add(idx + 2);
-            mesh.TriangleIndices.Add(idx + 3);
+            bucket.TriangleIndices.Add(idx);
+            bucket.TriangleIndices.Add(idx + 1);
+            bucket.TriangleIndices.Add(idx + 2);
+            bucket.TriangleIndices.Add(idx);
+            bucket.TriangleIndices.Add(idx + 2);
+            bucket.TriangleIndices.Add(idx + 3);
             mesh.RenderedFaces++;
+            mesh.RenderedTriangles += 2;
         }
 
         public int RepairGrid(long entityId)
@@ -521,7 +912,6 @@ namespace SEToolbox.Core.Kernel
             return Task.Run(() =>
             {
                 SeKernelHost.Initialize();
-                try { SeKernelHost.LoadDefinitions(); } catch { }
                 ct.ThrowIfCancellationRequested();
                 var bpRoot = Path.Combine(SeKernelHost.UserDataPath, "Blueprints");
                 return BlueprintLibraryService.ScanBlueprints(bpRoot);

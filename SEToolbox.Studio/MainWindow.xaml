@@ -5,8 +5,10 @@
         xmlns:helix="http://helix-toolkit.org/wpf"
         xmlns:local="clr-namespace:SEToolbox.Studio"
         Title="SE Toolbox Studio (Headless Core + Modern UI)"
+        Icon="pack://application:,,,/app.ico"
         Width="1360" Height="840"
         WindowStartupLocation="CenterScreen"
+        WindowState="Maximized"
         ExtendsContentIntoTitleBar="True"
         WindowBackdropType="None"
         Background="#11141B"
@@ -42,12 +44,12 @@
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
                     <Border Width="1" Height="22" Background="#2C3340" Margin="2,0,10,0" />
-                    <ui:Button Content="Repair" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
+                    <ui:Button Icon="{ui:SymbolIcon Wrench24}" ToolTip="Repair Selected Grid(s)" Command="{Binding RepairGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
                                Visibility="{Binding HasAnyGridSelected, Converter={StaticResource BoolToVis}}" />
-                    <ui:Button Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
+                    <ui:Button Icon="{ui:SymbolIcon Stop24}" ToolTip="Stop Selected Grid(s)" Command="{Binding StopGridCommand}" Appearance="Secondary" Margin="0,2,6,2"
                                Visibility="{Binding HasAnyGridSelected, Converter={StaticResource BoolToVis}}" />
-                    <ui:Button Content="Copy GPS" Icon="{ui:SymbolIcon Location24}" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,2,6,2" />
-                    <ui:Button Content="Delete" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" Margin="0,2,0,2" />
+                    <ui:Button Icon="{ui:SymbolIcon Location24}" ToolTip="Copy GPS Coordinate" Command="{Binding CopyGpsCommand}" Appearance="Secondary" Margin="0,2,6,2" />
+                    <ui:Button Icon="{ui:SymbolIcon Delete24}" ToolTip="Delete Selected Entity(s)" Command="{Binding DeleteEntityCommand}" Appearance="Secondary" Margin="0,2,0,2" />
                 </StackPanel>
             </WrapPanel>
         </Border>
@@ -492,11 +494,21 @@
                         </TabItem>
 
                         <TabItem Header="3D Preview (Ctrl+3)">
-                            <helix:HelixViewport3D Background="#0D1118" ZoomExtentsWhenLoaded="True" ShowCoordinateSystem="True" ShowViewCube="True">
-                                <helix:DefaultLights />
-                                <helix:GridLinesVisual3D Width="220" Length="220" MinorDistance="5" MajorDistance="25" Thickness="0.12" Fill="#232B3A" />
-                                <ModelVisual3D Content="{Binding PreviewModel}" />
-                            </helix:HelixViewport3D>
+                            <Grid>
+                                <helix:HelixViewport3D Background="#0D1118" ModelUpDirection="0,1,0" ZoomExtentsWhenLoaded="True" ShowCoordinateSystem="True" ShowViewCube="True">
+                                    <helix:DefaultLights />
+                                    <helix:GridLinesVisual3D Normal="0,1,0" Width="220" Length="220" MinorDistance="5" MajorDistance="25" Thickness="0.12" Fill="#232B3A" />
+                                    <ModelVisual3D Content="{Binding PreviewModel}" />
+                                </helix:HelixViewport3D>
+                                <Border Background="#CC151922" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Padding="8,5"
+                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Mode:" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" />
+                                        <ComboBox ItemsSource="{Binding PreviewModes}" SelectedItem="{Binding PreviewMode}" Width="125" Margin="0,0,10,0" />
+                                        <TextBlock Text="{Binding PreviewSummary}" Foreground="#E8EDF5" VerticalAlignment="Center" FontSize="12" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </TabItem>
 
                         <TabItem Header="Customizer (Ctrl+4)">
@@ -607,7 +619,12 @@
         <!-- Status Bar -->
         <Border Grid.Row="3" Background="#151922" BorderBrush="#2C3340" BorderThickness="0,1,0,0" Padding="12,6">
             <Grid>
-                <TextBlock Text="{Binding StatusText}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ProgressBar IsIndeterminate="True" Width="130" Height="4" Margin="0,0,10,0" VerticalAlignment="Center"
+                                 Foreground="#F59E0B" Background="#232936" BorderThickness="0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding StatusText}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
                 <TextBlock Text="MODIFIED" Foreground="#F59E0B" FontWeight="Bold" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
                            Visibility="{Binding IsModified, Converter={StaticResource BoolToVis}}" />
             </Grid>

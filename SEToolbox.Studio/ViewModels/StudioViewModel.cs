@@ -196,6 +196,26 @@ namespace SEToolbox.Studio.ViewModels
         private string _gridConstructionSummary = string.Empty;
         public string GridConstructionSummary { get => _gridConstructionSummary; set { _gridConstructionSummary = value; OnPropertyChanged(); } }
 
+        private GridPreviewMode _previewMode = GridPreviewMode.SmartHybrid;
+        public GridPreviewMode PreviewMode
+        {
+            get => _previewMode;
+            set
+            {
+                if (_previewMode != value)
+                {
+                    _previewMode = value;
+                    OnPropertyChanged();
+                    _ = RefreshPreviewOnlyAsync();
+                }
+            }
+        }
+
+        public Array PreviewModes { get; } = Enum.GetValues(typeof(GridPreviewMode));
+
+        private string _previewSummary = string.Empty;
+        public string PreviewSummary { get => _previewSummary; set { _previewSummary = value; OnPropertyChanged(); } }
+
         private string _selectedSkin = string.Empty;
         public string SelectedSkin
         {
@@ -383,22 +403,24 @@ namespace SEToolbox.Studio.ViewModels
         {
             LoadSavedSettings();
             IsBusy = true;
-            StatusText = "Scanning Space Engineers saves & blueprints...";
+            StatusText = "Scanning Space Engineers saves...";
             try
             {
-                var worldsTask = _session.DiscoverWorldsAsync();
-                var bpTask = _session.ScanBlueprintsAsync();
-                await Task.WhenAll(worldsTask, bpTask);
-
+                var worlds = await _session.DiscoverWorldsAsync();
                 Worlds.Clear();
-                foreach (var w in worldsTask.Result)
+                foreach (var w in worlds)
                     Worlds.Add(w);
                 if (Worlds.Count > 0)
                     SelectedWorld = Worlds[0];
 
-                _allBlueprints = bpTask.Result;
+                StatusText = $"Found {Worlds.Count} world(s). Scanning blueprints...";
+                IsBusy = false;
+
+                var blueprints = await _session.ScanBlueprintsAsync();
+                _allBlueprints = blueprints;
                 ApplyBlueprintFilter();
-                StatusText = $"Found {Worlds.Count} world(s) and {_allBlueprints.Count} blueprint(s).";
+                if (!IsBusy)
+                    StatusText = $"Found {Worlds.Count} world(s) and {_allBlueprints.Count} blueprint(s).";
             }
             catch (Exception ex)
             {
@@ -468,15 +490,39 @@ namespace SEToolbox.Studio.ViewModels
                 CurrentInspection = null;
                 _allCubes = new List<CubeSummary>();
                 ApplyCubeFilter();
-                PreviewModel = null;
-                PreviewWireframe = null;
+                if (entity?.Kind == EntityKind.Planet)
+                {
+                    try
+                    {
+                        var pMesh = await _session.BuildPlanetMeshDataAsync(entity.EntityId, ct);
+                        var pModel = await Task.Run(() => BuildFrozenWpfModel(pMesh), ct);
+                        if (!ct.IsCancellationRequested)
+                        {
+                            PreviewModel = pModel;
+                            PreviewWireframe = null;
+                            PreviewSummary = $"Planet: {SelectedDetail?.PlanetGenerator ?? entity.DisplayName} | Radius: {(SelectedDetail?.PlanetRadius ?? 0f) / 1000f:0.0} km | Triangles: {pMesh.RenderedTriangles:#,##0}";
+                        }
+                    }
+                    catch (OperationCanceledException) { }
+                    catch
+                    {
+                        PreviewModel = null;
+                        PreviewSummary = string.Empty;
+                    }
+                }
+                else
+                {
+                    PreviewModel = null;
+                    PreviewWireframe = null;
+                    PreviewSummary = string.Empty;
+                }
                 return;
             }
 
             try
             {
                 var inspectTask = _session.InspectGridAsync(entity.EntityId, ct);
-                var meshTask = _session.BuildGridMeshDataAsync(entity.EntityId, ct);
+                var meshTask = _session.BuildGridMeshDataAsync(entity.EntityId, PreviewMode, 600000, ct);
                 var constTask = _session.GetGridConstructionAsync(entity.EntityId, ct);
                 await Task.WhenAll(inspectTask, meshTask, constTask);
                 if (ct.IsCancellationRequested) return;
@@ -500,7 +546,8 @@ namespace SEToolbox.Studio.ViewModels
                 if (ct.IsCancellationRequested) return;
 
                 PreviewModel = modelGroup;
-                StatusText = $"{entity.DisplayName}: {meshData.TotalBlocks:#,##0} blocks ({meshData.RenderedFaces:#,##0} exposed faces)";
+                PreviewSummary = FormatPreviewSummary(meshData);
+                StatusText = $"{entity.DisplayName}: {meshData.TotalBlocks:#,##0} blocks ({meshData.RenderedTriangles:#,##0} triangles)";
             }
             catch (OperationCanceledException)
             {
@@ -511,36 +558,84 @@ namespace SEToolbox.Studio.ViewModels
             }
         }
 
+        private string FormatPreviewSummary(GridMeshData meshData)
+        {
+            if (meshData == null) return string.Empty;
+            var hullTag = meshData.UsedFallbackHull ? " (Budget Fallback)" : string.Empty;
+            return $"Blocks: {meshData.TotalBlocks:#,##0} | Triangles: {meshData.RenderedTriangles:#,##0} | Colors: {meshData.Buckets.Count}{hullTag}";
+        }
+
+        private async Task RefreshPreviewOnlyAsync()
+        {
+            if (SelectedEntity == null || !IsGridKind(SelectedEntity)) return;
+            try
+            {
+                var meshData = await _session.BuildGridMeshDataAsync(SelectedEntity.EntityId, PreviewMode, 600000);
+                var modelGroup = await Task.Run(() => BuildFrozenWpfModel(meshData));
+                PreviewModel = modelGroup;
+                PreviewSummary = FormatPreviewSummary(meshData);
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"Preview error: {ex.Message}";
+            }
+        }
+
         private static Model3DGroup BuildFrozenWpfModel(GridMeshData data)
         {
             var group = new Model3DGroup();
-            if (data == null || data.Positions.Count == 0)
+            if (data == null)
             {
                 group.Freeze();
                 return group;
             }
 
+            if (data.Buckets.Count > 0)
+            {
+                foreach (var bucket in data.Buckets)
+                {
+                    if (bucket.Positions.Count == 0 || bucket.TriangleIndices.Count == 0)
+                        continue;
+
+                    var geom = BuildFrozenGeometry(bucket.Positions, bucket.TriangleIndices,
+                        System.Windows.Media.Color.FromRgb(bucket.R, bucket.G, bucket.B));
+                    group.Children.Add(geom);
+                }
+            }
+            else if (data.Positions.Count > 0 && data.TriangleIndices.Count > 0)
+            {
+                var geom = BuildFrozenGeometry(data.Positions, data.TriangleIndices,
+                    System.Windows.Media.Color.FromRgb(90, 110, 138));
+                group.Children.Add(geom);
+            }
+
+            group.Freeze();
+            return group;
+        }
+
+        private static GeometryModel3D BuildFrozenGeometry(List<MeshPoint3> positions, List<int> triangleIndices, System.Windows.Media.Color color)
+        {
             var mesh = new MeshGeometry3D();
-            var pts = new Point3DCollection(data.Positions.Count);
-            foreach (var p in data.Positions)
+            var pts = new Point3DCollection(positions.Count);
+            foreach (var p in positions)
                 pts.Add(new Point3D(p.X, p.Y, p.Z));
             pts.Freeze();
 
-            var indices = new Int32Collection(data.TriangleIndices);
+            var indices = new Int32Collection(triangleIndices);
             indices.Freeze();
 
             mesh.Positions = pts;
             mesh.TriangleIndices = indices;
             mesh.Freeze();
 
-            var material = new DiffuseMaterial(new SolidColorBrush(System.Windows.Media.Color.FromRgb(90, 110, 138)));
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            var material = new DiffuseMaterial(brush);
             material.Freeze();
 
             var geom = new GeometryModel3D(mesh, material);
             geom.Freeze();
-            group.Children.Add(geom);
-            group.Freeze();
-            return group;
+            return geom;
         }
 
         private void SelectJoinedGrids(bool includeConnectorsAndLandingGear)
